@@ -5,10 +5,67 @@
 // Flipbook modes via ePub.js).
 const DB='savvy-reader', STORE='books';
 function detectFormat(file){
+  // Name extension FIRST: it is the ground truth the user sees, and a
+  // MIME type must never override it. (Some Android / WebView file
+  // pickers report a wrong or guessed MIME type; a file called *.pdf
+  // that was sniffed as application/epub+zip used to be stored as
+  // 'epub' here — and every home-page label/link then trusted that
+  // wrong stored value, sending a PDF to epub.html.)
   const name=(file.name||'').toLowerCase();
-  if(name.endsWith('.epub') || file.type==='application/epub+zip') return 'epub';
-  if(name.endsWith('.pdf') || file.type==='application/pdf') return 'pdf';
+  if(name.endsWith('.epub')) return 'epub';
+  if(name.endsWith('.pdf')) return 'pdf';
+  // No recognised extension: fall back to the MIME type.
+  if(file.type==='application/epub+zip') return 'epub';
+  if(file.type==='application/pdf') return 'pdf';
   return 'other';
+}
+// Magic bytes of the stored file itself — the one check that cannot be
+// fooled by a wrong name or a wrong stored format field. PDF files
+// start "%PDF-", EPUB files are ZIP containers starting "PK\x03\x04"
+// (only PDF and EPUB are ever saved here). Returns 'pdf' / 'epub' / null.
+function detectFormatFromBytes(data){
+  try{
+    if(!data || data.byteLength===undefined || data.byteLength<5) return null;
+    var bytes=new Uint8Array(data, 0, Math.min(8, data.byteLength));
+    if(bytes[0]===0x25 && bytes[1]===0x50 && bytes[2]===0x44 && bytes[3]===0x46) return 'pdf'; // %PDF
+    if(bytes[0]===0x50 && bytes[1]===0x4B && bytes[2]===0x03 && bytes[3]===0x04) return 'epub'; // PK\x03\x04
+    return null;
+  }catch(e){ return null; }
+}
+// Canonical format of a SAVED book record — the single place every
+// label, link and filter must ask. A stored `format` field is only
+// trusted when nothing better contradicts it: a record saved wrong
+// once (older code, a mis-sniffed MIME type, a stale dedup hit) used to
+// poison the home page forever, because readerLink/formatBadge read
+// b.format verbatim. Order: stored bytes > file-name extension >
+// stored format field. Never guesses 'epub': unknown stays 'other'
+// (and readerLink then sends it to the PDF reader, never epub.html).
+function trueFormat(b){
+  if(!b) return 'other';
+  var fromBytes=detectFormatFromBytes(b.data);
+  if(fromBytes) return fromBytes;
+  var name=(b.name||'').toLowerCase();
+  if(name.endsWith('.epub')) return 'epub';
+  if(name.endsWith('.pdf')) return 'pdf';
+  if(b.format==='epub' || b.format==='pdf') return b.format;
+  return 'other';
+}
+// Repair a stored record whose `format` field disagrees with its real
+// format (bytes / name). Fire-and-forget: the home page already shows
+// the true format via trueFormat(), this just heals the record so the
+// reader pages — which read the stored field — also see the truth, and
+// so the bad value stops coming back on the next visit. Only writes
+// when the stored value is actually wrong.
+function healStoredFormat(b){
+  try{
+    var real=trueFormat(b);
+    if(!b || !b.id || !b.format || b.format===real || (real!=='pdf' && real!=='epub')) return;
+    var fixed=Object.assign({}, b, { format: real });
+    openDB().then(function(db){
+      var tx=db.transaction(STORE,'readwrite');
+      tx.objectStore(STORE).put(fixed);
+    }).catch(function(){});
+  }catch(e){}
 }
 function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE,{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 async function saveBook(file){
@@ -18,14 +75,38 @@ async function saveBook(file){
   // highlights stay attached to one book instead of splitting across
   // uploads — and return the id so the reader can open it directly.
   const existing=(await listBooks()).find(function(b){return b.name===file.name && b.size===file.size;});
-  if(existing) return {id:existing.id, format:existing.format||format};
+  // Dedup must never resurrect a stale WRONG format: if the record
+  // saved earlier says 'epub' but this file is really a PDF (or vice
+  // versa), correct the stored record and return the true format —
+  // otherwise the home page keeps linking a PDF to epub.html forever.
+  if(existing){
+    var realFormat=trueFormat({ name: file.name, format: format, data: buf });
+    if(existing.format!==realFormat){
+      try{
+        const db0=await openDB();
+        await new Promise(function(res,rej){const tx=db0.transaction(STORE,'readwrite');tx.objectStore(STORE).put(Object.assign({}, existing, { format: realFormat }));tx.oncomplete=function(){res();};tx.onerror=function(){rej(tx.error);};});
+      }catch(e){}
+    }
+    return {id:existing.id, format:realFormat};
+  }
   const id='book-'+Date.now();
   const db=await openDB();
   return new Promise((res,rej)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put({id:id,name:file.name,format:format,size:file.size,data:buf,savedAt:new Date().toISOString()});tx.oncomplete=()=>res({id:id,format:format});tx.onerror=()=>rej(tx.error);});
 }
 async function listBooks(){const db=await openDB();return new Promise((res,rej)=>{const r=db.transaction(STORE,'readonly').objectStore(STORE).getAll();r.onsuccess=()=>res(r.result||[]);r.onerror=()=>rej(r.error);});}
-function readerLink(b){return (b.format==='epub'?'epub.html':'reader.html')+'?book='+encodeURIComponent(b.id);}
-function formatBadge(b){const f=b.format||detectFormat({name:b.name||''});return f==='epub'?'EPUB':f==='pdf'?'PDF':'Ebook';}
+function readerLink(b){return (trueFormat(b)==='epub'?'epub.html':'reader.html')+'?book='+encodeURIComponent(b.id);}
+// A stalled fetch or save must never leave a sample button disabled
+// forever: withTimeout turns a never-settling step into a plain error,
+// which the catch in loadSample below already turns back into an
+// enabled button with a message.
+function withTimeout(promise, ms, label){
+  return new Promise(function(resolve, reject){
+    var done=false;
+    var timer=setTimeout(function(){ if(done) return; done=true; reject(new Error(label+' timed out after '+Math.round(ms/1000)+' seconds. Please try again.')); }, ms);
+    promise.then(function(v){ if(!done){ done=true; clearTimeout(timer); resolve(v); } }, function(e){ if(!done){ done=true; clearTimeout(timer); reject(e); } });
+  });
+}
+function formatBadge(b){const f=trueFormat(b);return f==='epub'?'EPUB':f==='pdf'?'PDF':'Ebook';}
 function esc(s){ return escapeHtml(s); }
 // ---- Engagement loop: continue reading (real saved progress only) ----
 // The most recently read in-progress book: latest progress `at` wins
@@ -47,6 +128,7 @@ async function renderContinue(){
     if(!best){ if(section) section.hidden=true; return; }
     if(section) section.hidden=false;
     var b=best;
+    healStoredFormat(b); // a record saved with the wrong format gets repaired, not just relabelled
     el.innerHTML='<div class="continue-book"><div><strong>'+escapeHtml(b.name)+'</strong><br><span class="muted">'+formatBadge(b)+' • '+escapeHtml(bestText)+'</span></div><a class="btn btn-primary" href="'+readerLink(b)+'">Continue reading</a></div>';
   }catch(e){ if(section) section.hidden=true; }
 }
@@ -139,7 +221,7 @@ async function renderList(){
     }
     var q = libState.q.trim().toLowerCase();
     var list = books.filter(function(b){
-      var f = b.format || detectFormat({ name: b.name || '' });
+      var f = trueFormat(b);
       if (libState.format !== 'all' && f !== libState.format) return false;
       if (q && (b.name || '').toLowerCase().indexOf(q) === -1) return false;
       return true;
@@ -165,6 +247,7 @@ async function renderList(){
     else decorated.sort(function(x, y){ return String(y.b.savedAt || '').localeCompare(String(x.b.savedAt || '')); });
     el.innerHTML = decorated.map(function(d){
       var b = d.b, p = d.p;
+      healStoredFormat(b); // repair a wrongly stored format at the source, not just on screen
       var meta = formatBadge(b) + ' • ' + (b.size / 1024).toFixed(0) + ' KB, saved ' + new Date(b.savedAt).toLocaleDateString();
       if (p.text) meta += ' • ' + p.text;
       var action = p.started ? 'Continue reading →' : 'Read →';
@@ -191,12 +274,17 @@ document.addEventListener('DOMContentLoaded',()=>{
     btns.forEach(function(b){ if(b) b.disabled=true; });
     try{
       if(st) st.textContent='Loading the free sample…';
-      var res=await fetch(url);
+      var res=await withTimeout(fetch(url), 8000, 'Loading the free sample');
       if(!res.ok) throw new Error('Sample file could not be loaded ('+res.status+').');
       var buf=await res.arrayBuffer();
-      var saved=await saveBook(new File([buf],name,{type:type}));
+      // Route by the sample file we actually fetched — never by the
+      // saved record's format field, which a stale dedup hit could
+      // have left wrong (a PDF sample must open reader.html even if
+      // an old record for that name says 'epub').
+      var sampleFormat=detectFormat({name:name, type:type});
+      var saved=await withTimeout(saveBook(new File([buf],name,{type:type})), 5000, 'Saving the sample in this browser');
       if(st) st.textContent='Sample saved in this browser. Opening the reader…';
-      setTimeout(function(){ location.href=(saved.format==='epub'?'epub.html':'reader.html')+'?book='+encodeURIComponent(saved.id); },600);
+      setTimeout(function(){ location.href=(sampleFormat==='epub'?'epub.html':'reader.html')+'?book='+encodeURIComponent(saved.id); },600);
     }catch(e){
       if(st) st.textContent='Could not load the sample: '+(e&&e.message||e)+' — you can still upload your own PDF or EPUB below.';
       btns.forEach(function(b){ if(b) b.disabled=false; });
@@ -305,7 +393,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     localStorage.setItem('savvyReaderName',nameEl.value||''); localStorage.setItem('savvyReaderEmail',emailEl.value||'');
     st.textContent='Saving in your browser… (file is not uploaded to any server)';
     setLoading(true);
-    try{const saved=await saveBook(f); st.textContent='Saved in this browser. Opening '+(saved.format==='epub'?'EPUB':'PDF')+' reader…'; toast('Saved in this browser — opening reader…','success'); setTimeout(()=>location.href=(saved.format==='epub'?'epub.html':'reader.html')+'?book='+encodeURIComponent(saved.id),600);}catch(e){setLoading(false); st.textContent='Could not save: '+(e&&e.message||e); toast('Could not save that file. Please try again.');}
+    try{const saved=await saveBook(f); st.textContent='Saved in this browser. Opening '+(fmt==='epub'?'EPUB':'PDF')+' reader…'; toast('Saved in this browser — opening reader…','success'); setTimeout(()=>location.href=(fmt==='epub'?'epub.html':'reader.html')+'?book='+encodeURIComponent(saved.id),600);}catch(e){setLoading(false); st.textContent='Could not save: '+(e&&e.message||e); toast('Could not save that file. Please try again.');}
   });
   document.getElementById('clearBtn').addEventListener('click',async()=>{if(!confirm('Delete all saved books from this browser? Your collections and reading streak on this device will be cleared too.'))return;const db=await openDB();db.transaction(STORE,'readwrite').objectStore(STORE).clear();localStorage.removeItem('savvyLastPage');/* C1/M7: also drop per-book progress/bookmarks/highlights/notes, or they orphan. */Object.keys(localStorage).forEach(function(k){if(k.indexOf('savvyReader:')===0||k.indexOf('savvyLastPage:')===0)localStorage.removeItem(k);});/* Engagement loops: collections + reading days live under their own keys — clear them too, or they point at deleted books. */try{ localStorage.removeItem('savvyReaderCollections.v1'); }catch(e){} renderList(); renderContinue(); renderStreak(); renderCollections(); if(window.SavvyReader&&SavvyReader.toast) SavvyReader.toast('All saved books deleted from this browser.');});
 });
