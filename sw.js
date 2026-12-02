@@ -1,6 +1,6 @@
 // Service worker: caches the app shell only (HTML/CSS/JS), NOT book files.
 // Books are stored separately in the browser (IndexedDB) by the reader itself.
-const CACHE='savvy-reader-v10'; // fullscreen fix — new shell (reader.js/epub.js/styles.css/HTML) must reach returning visitors
+const CACHE='savvy-reader-v11'; // fullscreen fix + book-stage/watermark renovation — new shell (reader.js/epub.js/styles.css/HTML) must reach returning visitors
 const SHELL=['./','index.html','reader.html','epub.html','styles.css','app.js','reader.js','epub.js','reader-shared.js','library-3d.js','anti-screenshot.js','images/nature-v2/green-hill-valley-reader.jpg','images/nature-v2/snow-peak-hiker-hero.jpg','images/nature-v2/mountain-lake-dawn.jpg','images/nature-v2/glacier-ice-detail.jpg','images/nature-v2/warm-reading-nature.jpg'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).catch(()=>{}));self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));});
