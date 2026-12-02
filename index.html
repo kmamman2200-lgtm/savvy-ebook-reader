@@ -33,27 +33,26 @@
 <main class="container" id="main">
   <section class="hero nature-hero">
     <div class="hero-copy">
-      <span class="eyebrow">Premium Reader — Free</span>
-      <h1>Read SAVVY books anywhere, even offline.</h1>
-      <p>A free, premium ebook reader for SAVVY Publications. Read PDF, EPUB and ebook books — page by page, or as a flipbook, just like a real book.</p>
-      <p class="format-badges" aria-label="Supported formats">
-        <span class="format-badge">PDF</span>
-        <span class="format-badge">EPUB</span>
-        <span class="format-badge">Ebook — all formats</span>
-      </p>
-      <div class="hero-actions">
-        <a class="btn btn-primary-on-dark btn-lg" href="reader.html">Open the Reader</a>
-        <a class="btn btn-ghost btn-lg" href="#upload">Upload a PDF</a>
+      <span class="eyebrow">SAVVY Publications</span>
+      <h1>One quiet hour. One good book.</h1>
+      <p class="hero-bangla" lang="bn">একটি শান্ত ঘণ্টা। একটি ভালো বই।</p>
+      <p>A word learned slowly, a page read properly — Bangla and English, side by side, waiting where you left it.</p>
+      <div class="hero-sample">
+        <button class="btn btn-primary-on-dark btn-lg" type="button" data-sample="pdf">Open the sample</button>
+        <p class="muted sample-status" id="heroSampleStatus" aria-live="polite"></p>
       </div>
-      <p class="hero-note">Free • Offline reading • No account needed • Watermark protected</p>
+      <p class="hero-note">No account, no upload, no sign-up.</p>
       <a class="hero-scroll-cue" href="#how-title">See how it works
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14" /><path d="m6 13 6 6 6-6" /></svg>
       </a>
     </div>
-    <figure class="hero-photo">
-      <img src="images/nature-v2/green-hill-valley-reader.jpg" alt="A reader sitting on a grassy hillside, reading a book, with green hills behind" width="2240" height="1120" fetchpriority="high" decoding="async">
-      <div class="hero-mist" aria-hidden="true"></div>
-      <figcaption>Reading, out in the hills</figcaption>
+    <figure class="hero-book" aria-label="Cover of Vocab Savvy — sample excerpt">
+      <div class="book-cover book-cover--hero" aria-hidden="true">
+        <span class="cover-label">Sample excerpt</span>
+        <span class="cover-title">Vocab<br>Savvy</span>
+        <span class="cover-sub" lang="bn">শব্দ শিখি, ধীরে ধীরে</span>
+        <span class="cover-foot">SAVVY Publications</span>
+      </div>
     </figure>
   </section>
 
@@ -114,40 +113,42 @@
     </div>
   </section>
 
-  <section id="library" aria-labelledby="featured-title">
-    <h2 id="featured-title">Try the reader — real sample books</h2>
-    <p class="muted">Two real sample files to try the reader with — no account, no upload. Tap “Try this sample” and the reader opens.</p>
-    <div class="cat-row" role="group" aria-label="Filter books by format">
-      <button class="cat-chip active" data-cat="all" type="button">All</button>
-      <button class="cat-chip" data-cat="pdf" type="button">PDF</button>
-      <button class="cat-chip" data-cat="epub" type="button">EPUB</button>
-      <button class="cat-chip" data-cat="free" type="button">Free to read</button>
-    </div>
-    <p class="muted" id="catNote">Showing all books.</p>
+  <section id="library" aria-labelledby="shelf-title">
+    <h2 id="shelf-title">One shelf</h2>
+    <p class="muted">The same sample book, two ways to open it — PDF or EPUB. Open it, read a page, and see how the reader feels.</p>
     <div class="grid featured-grid">
       <article class="book featured" data-format="pdf" data-price="free">
-        <div class="book-cover" aria-hidden="true"><span class="cover-format">PDF</span><span class="cover-sub">SAVVY • Free sample</span></div>
+        <div class="book-cover" aria-hidden="true">
+          <span class="cover-label">Sample excerpt</span>
+          <span class="cover-title">Vocab<br>Savvy</span>
+          <span class="cover-sub" lang="bn">শব্দ শিখি, ধীরে ধীরে</span>
+          <span class="cover-foot">SAVVY Publications</span>
+        </div>
         <div class="book-body">
           <span class="format-badge small">PDF</span>
-          <span class="format-badge small free">Free to read</span>
-          <h3>Sample book — PDF (3 pages)</h3>
-          <p class="muted">A real 3-page sample PDF. Try page-by-page and flipbook reading.</p>
-          <button class="btn btn-secondary" type="button" data-sample="pdf">Try this sample →</button>
+          <h3>Vocab Savvy — PDF sample</h3>
+          <p class="muted">Three pages: one quiet hour, a few words to keep. Page by page, or flipbook.</p>
+          <button class="btn btn-secondary" type="button" data-sample="pdf">Open this book →</button>
           <p class="muted sample-status" id="sampleStatusPdf" aria-live="polite"></p>
         </div>
       </article>
       <article class="book featured" data-format="epub" data-price="free">
-        <div class="book-cover two" aria-hidden="true"><span class="cover-format">EPUB</span><span class="cover-sub">SAVVY • Free sample</span></div>
+        <div class="book-cover book-cover--pine" aria-hidden="true">
+          <span class="cover-label">Sample excerpt</span>
+          <span class="cover-title">Vocab<br>Savvy</span>
+          <span class="cover-sub" lang="bn">শব্দ শিখি, ধীরে ধীরে</span>
+          <span class="cover-foot">SAVVY Publications</span>
+        </div>
         <div class="book-body">
           <span class="format-badge small">EPUB</span>
-          <span class="format-badge small free">Free to read</span>
-          <h3>Sample book — EPUB (2 chapters)</h3>
-          <p class="muted">A real 2-chapter sample EPUB. Try Smart Reading, Original Page and Flipbook modes.</p>
-          <button class="btn btn-secondary" type="button" data-sample="epub">Try this sample →</button>
+          <h3>Vocab Savvy — EPUB sample</h3>
+          <p class="muted">Two chapters: one quiet hour, then শব্দের আলো. Smart Reading, Original Page, Flipbook.</p>
+          <button class="btn btn-secondary" type="button" data-sample="epub">Open this book →</button>
           <p class="muted sample-status" id="sampleStatusEpub" aria-live="polite"></p>
         </div>
       </article>
     </div>
+    <div class="shelf-plank" aria-hidden="true"></div>
   </section>
 
   <section aria-labelledby="why-title">
@@ -264,7 +265,7 @@
 </main>
 <footer>
   <strong>SAVVY Publications</strong> — Free premium ebook reader • PDF • EPUB • Ebook, all formats • Built with PDF.js • No server, no payment, no account needed.<br>
-  <span class="muted">Your books are saved in this browser only — nothing is uploaded to a server.</span><br>
+  <span class="muted">Your books stay on this device. Nothing is uploaded.</span><br>
   <span class="muted">Nature imagery: original illustrations generated for SAVVY Publications.</span>
 </footer>
 <script src="anti-screenshot.js"></script>
@@ -272,28 +273,6 @@
 <script src="library-3d.js"></script>
 <script src="app.js"></script>
 <script src="share.js"></script>
-<script>
-  // Category chips filter the sample books on this page. The saved-books
-  // library below (#saved-library) has its own search / filter / sort.
-  document.addEventListener('DOMContentLoaded', () => {
-    const chips = document.querySelectorAll('.cat-chip');
-    const cards = document.querySelectorAll('.featured-grid .book');
-    const note = document.getElementById('catNote');
-    const labels = { all: 'Showing all books.', pdf: 'Showing PDF books.', epub: 'Showing EPUB books.', free: 'Showing free-to-read books.' };
-    chips.forEach(chip => chip.addEventListener('click', () => {
-      chips.forEach(c => c.classList.remove('active'));
-      chip.classList.add('active');
-      const cat = chip.dataset.cat;
-      let shown = 0;
-      cards.forEach(card => {
-        const match = cat === 'all' || card.dataset.format === cat || (cat === 'free' && card.dataset.price === 'free');
-        card.style.display = match ? '' : 'none';
-        if (match) shown++;
-      });
-      note.textContent = labels[cat] + (shown === 0 ? ' No books match this filter yet — try “All”.' : '');
-    }));
-  });
-</script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
 <nav class="mobile-nav" aria-label="Quick navigation">
   <a href="index.html" aria-current="page"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5 10.5V20h14v-9.5"/></svg><span>Home</span></a>
