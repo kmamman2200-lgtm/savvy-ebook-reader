@@ -4,6 +4,10 @@
 // Mode 2 Original Page: paginated rendition preserving the EPUB's own styles,
 // spread view, zoom via rendition resize. Mode 3 Flipbook: the same rendition
 // with a realistic page-turn animation + gestures/keys/sound (off by default).
+// C4: the turning leaf is populated from real snapshots of the rendition
+// (SVG foreignObject capture of each visible iframe page to canvas) —
+// never a blank panel; if a snapshot cannot be taken, the turn falls back
+// to a plain next()/prev() with no leaf animation at all.
 // Progress (CFI), bookmarks, highlights and notes saved per book in localStorage.
 var S = window.SavvyReader;
 var prefs = S.loadPrefs();
@@ -123,6 +127,7 @@ function renderTOC() {
 
 async function loadEpub(data, name, id) {
   currentBookName = name; currentBookId = id; setTitle(name);
+  S.adoptLegacyState(id, name); // C1: carry over state saved under 'local-<filename>'
   if (typeof ePub === 'undefined') {
     status('EPUB library (ePub.js) could not load — check your internet connection and reload. The file itself was not sent anywhere.');
     return;
@@ -184,18 +189,187 @@ function setMode(m, silent) {
 function closePanels() { document.querySelectorAll('.reader-panel').forEach(function (p) { p.hidden = true; }); }
 function openPanel(id) { var p = $(id); if (!p) return; var h = p.hidden; closePanels(); p.hidden = !h; }
 
+// ---- C4: snapshot the rendition to canvas (real flipbook leaf) ----------
+// ePub.js renders each visible page inside its own iframe (same-origin blob
+// URL), so the current spread can be captured: serialise each content
+// document into an SVG <foreignObject> and draw it to a canvas. External
+// EPUB resources (stylesheets, images) do not load inside an SVG image, so
+// the snapshot is plain text on the theme background — good enough for a
+// 0.65 s turn, and it is the actual page, never a blank panel.
+function themeBg() {
+  return (THEMES[prefs.theme] || THEMES.light).body.background || '#FCFBF7';
+}
+function putCanvasInto(el, canvasEl) {
+  if (!el || !canvasEl) return;
+  el.innerHTML = '';
+  var im = document.createElement('img');
+  im.src = canvasEl.toDataURL('image/png'); im.alt = '';
+  el.appendChild(im);
+}
+function currentContents() {
+  try {
+    if (rendition.getContents) {
+      var c = rendition.getContents();
+      if (c && c.length) return c;
+    }
+  } catch (e) {}
+  try {
+    if (rendition.views) {
+      return rendition.views().map(function (v) { return v.contents; }).filter(Boolean);
+    }
+  } catch (e) {}
+  return [];
+}
+function snapshotContent(contents) {
+  return new Promise(function (resolve) {
+    var done = false;
+    var finish = function (c) { if (!done) { done = true; resolve(c); } };
+    setTimeout(function () { finish(null); }, 1500);
+    try {
+      var doc = contents.document;
+      var win = contents.window || (doc && doc.defaultView);
+      var w = (win && win.innerWidth) || 600;
+      var h = (win && win.innerHeight) || 800;
+      var serialized = new XMLSerializer().serializeToString(doc);
+      if (serialized.indexOf('xmlns') < 0) {
+        serialized = serialized.replace(/<html/i, '<html xmlns="http://www.w3.org/1999/xhtml"');
+      }
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '">'
+        + '<foreignObject x="0" y="0" width="100%" height="100%">' + serialized + '</foreignObject></svg>';
+      var url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var c = document.createElement('canvas'); c.width = w; c.height = h;
+          var ctx = c.getContext('2d');
+          ctx.fillStyle = themeBg(); ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          URL.revokeObjectURL(url);
+          finish(c);
+        } catch (e) { URL.revokeObjectURL(url); finish(null); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); finish(null); };
+      img.src = url;
+    } catch (e) { finish(null); }
+  });
+}
+async function snapshotSpread() {
+  // Returns { pages: [canvas…] in reading order, combined: canvas|null }.
+  var list = currentContents();
+  var pages = [];
+  for (var i = 0; i < list.length; i++) {
+    var c = await snapshotContent(list[i]);
+    if (c) pages.push(c);
+  }
+  if (!pages.length) return null;
+  var combined = null;
+  try {
+    var totalW = 0, maxH = 0;
+    pages.forEach(function (p) { totalW += p.width; if (p.height > maxH) maxH = p.height; });
+    combined = document.createElement('canvas'); combined.width = totalW; combined.height = maxH;
+    var ctx = combined.getContext('2d');
+    ctx.fillStyle = themeBg(); ctx.fillRect(0, 0, totalW, maxH);
+    var x = 0;
+    pages.forEach(function (p) { ctx.drawImage(p, x, 0); x += p.width; });
+  } catch (e) { combined = null; }
+  return { pages: pages, combined: combined };
+}
+// Poll-based wait for the rendition to land on a new CFI (no listener to
+// leak if the turn never relocates). Resolves true when the CFI changed.
+function waitForCfiChange(beforeCfi, timeoutMs) {
+  return new Promise(function (resolve) {
+    if (beforeCfi == null) { setTimeout(function () { resolve(true); }, 600); return; }
+    var t0 = Date.now();
+    var iv = setInterval(function () {
+      var cur = null;
+      try { var l = rendition.currentLocation(); cur = l && l.start ? l.start.cfi : null; } catch (e) {}
+      var moved = !!cur && cur !== beforeCfi;
+      if (moved || Date.now() - t0 > (timeoutMs || 1200)) { clearInterval(iv); resolve(moved); }
+    }, 100);
+  });
+}
+
 function flipStep(dir) {
   if (flipBusy || !rendition) return;
-  var leaf = $('flipLeaf');
   var go = function () { if (dir > 0) rendition.next(); else rendition.prev(); if (prefs.sound) S.playTurnSound(); };
-  if (S.reducedMotion() || !leaf || mode !== 'flipbook') { go(); return; }
+  if (S.reducedMotion() || mode !== 'flipbook') { go(); return; }
+  // Boundary: never animate (or navigate) past the ends of the book.
+  try {
+    var loc0 = rendition.currentLocation();
+    if (loc0) {
+      if (dir > 0 && loc0.atEnd) { status('You are at the end of the book.'); return; }
+      if (dir < 0 && loc0.atStart) { status('You are at the beginning of the book.'); return; }
+    }
+  } catch (e) {}
+  var leaf = $('flipLeaf'), stage = $('flipStage');
+  if (!leaf || !stage) { go(); return; }
   flipBusy = true;
-  leaf.classList.remove('anim-forward', 'anim-back'); void leaf.offsetWidth;
-  leaf.classList.add(dir > 0 ? 'anim-forward' : 'anim-back');
-  leaf.addEventListener('animationend', function handler() {
-    leaf.removeEventListener('animationend', handler); leaf.classList.remove('anim-forward', 'anim-back'); flipBusy = false; go();
-  }, { once: true });
-  setTimeout(function () { if (flipBusy) { flipBusy = false; go(); } }, 900);
+  var clearCover = function () { stage.style.backgroundImage = ''; stage.style.backgroundColor = ''; };
+  (async function () {
+    try {
+      // 1. Snapshot the spread being left: it covers the stage (so the
+      // navigation in step 2 is invisible) and fills the leaf front.
+      // The back gets the same snapshot as a placeholder until the
+      // arriving page is captured — the leaf is never blank.
+      var before = await snapshotSpread();
+      if (!before || !before.pages.length) { flipBusy = false; go(); return; }
+      if (before.combined) {
+        stage.style.backgroundImage = 'url(' + before.combined.toDataURL('image/png') + ')';
+        stage.style.backgroundSize = 'contain';
+        stage.style.backgroundPosition = 'center';
+        stage.style.backgroundRepeat = 'no-repeat';
+        stage.style.backgroundColor = themeBg();
+      }
+      var front = $('flipLeafFront'), back = $('flipLeafBack');
+      var turning = dir > 0 ? before.pages[before.pages.length - 1] : before.pages[0];
+      putCanvasInto(front, turning);
+      putCanvasInto(back, turning);
+      // 2. Turn the page for real (hidden behind the cover), then capture
+      // the arriving page for the back of the leaf.
+      var beforeCfi = null;
+      try { var l = rendition.currentLocation(); beforeCfi = l && l.start ? l.start.cfi : null; } catch (e) {}
+      if (dir > 0) rendition.next(); else rendition.prev();
+      var moved = await waitForCfiChange(beforeCfi, 1200);
+      if (!moved) {
+        // Nothing to turn to: undo the animation, stay where we are.
+        clearCover();
+        if (front) front.innerHTML = '';
+        if (back) back.innerHTML = '';
+        flipBusy = false;
+        status(dir > 0 ? 'You are at the end of the book.' : 'You are at the beginning of the book.');
+        return;
+      }
+      var after = await snapshotSpread();
+      if (after && after.pages.length) {
+        var arriving = dir > 0 ? after.pages[0] : after.pages[after.pages.length - 1];
+        putCanvasInto(back, arriving);
+      }
+      if (prefs.sound) S.playTurnSound();
+      // 3. Animate the populated leaf over the cover. The new spread is
+      // already underneath, so lifting the cover at the end reveals it —
+      // exactly like the PDF reader's doSwap, only the swap happened early.
+      leaf.classList.remove('anim-forward', 'anim-back');
+      void leaf.offsetWidth; // restart animation
+      leaf.classList.add(dir > 0 ? 'anim-forward' : 'anim-back');
+      var finished = false;
+      var finish = function () {
+        if (finished) return; finished = true;
+        leaf.classList.remove('anim-forward', 'anim-back');
+        clearCover();
+        flipBusy = false;
+      };
+      leaf.addEventListener('animationend', function handler() {
+        leaf.removeEventListener('animationend', handler);
+        finish();
+      }, { once: true });
+      setTimeout(finish, 900); // safety
+    } catch (e) {
+      // Never trap the reader: clear the artifice and just turn the page.
+      try { clearCover(); } catch (e2) {}
+      flipBusy = false;
+      go();
+    }
+  })();
 }
 async function doSearch(q) {
   var box = $('searchResults'); if (!box || !book) return;
@@ -251,7 +425,13 @@ document.addEventListener('DOMContentLoaded', function () {
   $('epubFile2').addEventListener('change', async function (e) {
     var f = e.target.files[0]; if (!f) return;
     var buf = await f.arrayBuffer(); S.fillWatermark();
-    await loadEpub(buf, f.name, 'local-' + f.name);
+    // C1: save under the same canonical 'book-…' id as a home upload, so
+    // progress/highlights are shared — and put the id in the URL so a
+    // reload reopens the same saved book.
+    var id = 'local-' + f.name;
+    try { id = await S.saveBookFile(f.name, 'epub', buf, f.size); } catch (err) {}
+    try { history.replaceState(null, '', 'epub.html?book=' + encodeURIComponent(id)); } catch (err) {}
+    await loadEpub(buf, f.name, id);
   });
   document.querySelectorAll('[data-mode-btn]').forEach(function (b) {
     b.addEventListener('click', function () { setMode(b.dataset.modeBtn); });
