@@ -512,6 +512,12 @@ async function renderOriginal(n) {
   } finally {
     if (fade) canvas.style.opacity = '1';
   }
+  // FORENSIC WATERMARK (2026-12-03): bake the faint per-device tile
+  // into the page pixels after every render (turn, zoom, resize,
+  // fullscreen) — it pans and zooms with the page. Flipbook leaves are
+  // separate snapshot canvases, so they are covered by the .wm-tiles
+  // overlay on #flipStage instead, never double-marked.
+  try { if (window.savvyWatermarkCanvas) window.savvyWatermarkCanvas(canvas); } catch (e) {}
   updateProgressUI(); saveProgress();
   markThumb(n);
 }
