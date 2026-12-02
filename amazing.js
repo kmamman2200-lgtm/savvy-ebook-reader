@@ -192,6 +192,17 @@
   // real <p> elements; the EPUB rendition lives in an iframe, so
   // focus mode is PDF-only and says so plainly.
   var FOCUS_KEY = 'savvyAmazing:focus';
+  // FIX AGENT G (2026-12-02): Focus mode is OFF by default.
+  // Verified against the local tree AND the live file: there was
+  // never a default-on line — focusOn starts false and only a stored
+  // '1' turns it back on. The "default ON" the inspection saw was
+  // that stored '1' in the inspected browser profile (one earlier
+  // tap on Aa → Focus persists across every later session, silently,
+  // so it LOOKS like a default). The default is now named here so it
+  // cannot drift back: a missing key, '0', or any other value stays
+  // OFF; only a reader who explicitly turned Focus on keeps it, and
+  // restoring it now says so with a toast naming how to turn it off.
+  var FOCUS_DEFAULT_ON = false;
   var focusOn = false, focusRaf = null;
   function isPdfReader() {
     return !!$('smartView') && typeof global.goTo === 'function'
@@ -269,7 +280,10 @@
       new MutationObserver(function () { if (focusOn && smartVisible()) applyFocusSoon(); })
         .observe(smart, { attributes: true, attributeFilter: ['hidden'] });
     }
-    if (storeGet(FOCUS_KEY) === '1') setFocus(true, true);
+    if (FOCUS_DEFAULT_ON || storeGet(FOCUS_KEY) === '1') {
+      setFocus(true, true);
+      if (storeGet(FOCUS_KEY) === '1') toast('Focus mode is on — your saved choice. Turn it off in Aa, under Focus.');
+    }
   }
 
   // ---- A3 · Today's reading-goal ring (home) --------------------------
