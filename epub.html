@@ -133,9 +133,23 @@
   <p class="muted" style="text-align:center">Smart Reading reflows the EPUB text (Bangla stays as real text). Original Page keeps the EPUB's own layout. Flipbook turns pages like a real book. Shortcuts: ← → turn pages • F flipbook • B bookmark • Esc close panels</p>
 </main>
 <div id="screenshotGuard" aria-hidden="true"><div class="guard-box"><div class="guard-title">Screenshot blocked</div><p>Screenshot protection is on in this reader. The page is hidden while this warning is shown.</p><p class="guard-small">Every page carries a watermark with the name you entered, so a shared screenshot can be traced.</p></div></div>
+<!-- 3D book-open moment (2026-12-02): a brief cover-opens animation
+     when a book starts loading. Pointer-transparent, aria-hidden,
+     removed by library-3d.js after ~1.3s; never shown under
+     prefers-reduced-motion. It never touches the reading modes. -->
+<div class="book-open" id="bookOpen" aria-hidden="true" hidden>
+  <div class="book-open-3d">
+    <div class="book-open-pages" aria-hidden="true"></div>
+    <div class="book-open-cover" id="bookOpenCover">
+      <p class="book-open-title" id="bookOpenTitle">SAVVY Publications</p>
+      <span class="book-open-format" id="bookOpenFormat">EPUB</span>
+    </div>
+  </div>
+</div>
 <footer>SAVVY Publications — EPUB Reader • Powered by ePub.js • No server, no download.</footer>
 <script src="anti-screenshot.js"></script>
 <script src="reader-shared.js"></script>
+<script src="library-3d.js"></script>
 <script src="epub.js"></script>
 <script src="share.js"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
