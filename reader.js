@@ -85,6 +85,7 @@ function renderSideLists() {
 // ---- PDF loading ----------------------------------------------------------
 async function loadPdf(data, name, id) {
   currentBookName = name; currentBookId = id; setTitle(name);
+  S.adoptLegacyState(id, name); // C1: carry over state saved under 'local-<filename>'
   status('Opening ' + name + '…');
   pdfDoc = await pdfjsLib.getDocument({ data: data }).promise;
   var saved = S.loadProgress(id);
@@ -162,6 +163,70 @@ function smartHtmlFor(text) {
   }).join('');
 }
 
+// ---- C2: render stored highlights as <mark> in Smart view ---------------
+// Highlights used to be saved to localStorage but never displayed. These
+// helpers wrap the stored text (whitespace-normalised match across text
+// nodes) in a <mark>. A highlight spanning a paragraph break cannot match
+// inside a single <p> and is skipped — it still shows in the list.
+function unwrapMarks(root) {
+  root.querySelectorAll('mark[data-hl-mark]').forEach(function (m) {
+    var parent = m.parentNode;
+    while (m.firstChild) parent.insertBefore(m.firstChild, m);
+    parent.removeChild(m);
+  });
+}
+function markTextInElement(root, needle, color) {
+  var want = String(needle || '').replace(/\s+/g, ' ').trim();
+  if (!want) return false;
+  var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+  var nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  if (!nodes.length) return false;
+  var full = nodes.map(function (n) { return n.nodeValue; }).join('');
+  // Collapse whitespace for matching, remembering where each collapsed
+  // character came from in the original string.
+  var norm = '', map = [];
+  for (var i = 0; i < full.length; i++) {
+    var ch = full[i];
+    if (/\s/.test(ch)) {
+      if (!norm || norm[norm.length - 1] !== ' ') { norm += ' '; map.push(i); }
+    } else { norm += ch; map.push(i); }
+  }
+  var at = norm.indexOf(want);
+  if (at < 0) return false;
+  var startOrig = map[at], endOrig = map[at + want.length - 1] + 1;
+  var pos = 0, startNode = null, startOff = 0, endNode = null, endOff = 0;
+  for (var j = 0; j < nodes.length; j++) {
+    var len = nodes[j].nodeValue.length;
+    if (startNode === null && startOrig >= pos && startOrig < pos + len) { startNode = nodes[j]; startOff = startOrig - pos; }
+    if (endOrig > pos && endOrig <= pos + len) { endNode = nodes[j]; endOff = endOrig - pos; }
+    pos += len;
+  }
+  if (!startNode || !endNode) return false;
+  try {
+    var range = document.createRange();
+    range.setStart(startNode, startOff);
+    range.setEnd(endNode, endOff);
+    var mark = document.createElement('mark');
+    mark.setAttribute('data-hl-mark', '');
+    if (color) mark.style.background = color;
+    range.surroundContents(mark);
+    return true;
+  } catch (e) { return false; }
+}
+function applyHighlightsToPage(div, n) {
+  if (!div) return;
+  unwrapMarks(div);
+  S.loadList(currentBookId, 'highlights').forEach(function (h) {
+    if (h.page === n && h.text) markTextInElement(div, h.text, h.color || '#ffe58a');
+  });
+}
+function refreshSmartHighlights() {
+  document.querySelectorAll('#smartView .smart-page').forEach(function (div) {
+    applyHighlightsToPage(div, parseInt(div.dataset.page, 10));
+  });
+}
+
 // ---- Mode 1: Smart Reading -------------------------------------------------
 var smartLoaded = {}; // page -> true (lazy-load pages as you scroll)
 async function renderSmartPage(n) {
@@ -173,6 +238,7 @@ async function renderSmartPage(n) {
   var text = await pageText(n);
   div.innerHTML = smartHtmlFor(text) || '<p class="muted">Page ' + n + ' has no extractable text (it may be a scanned image). Switch to Original Page mode to see it.</p>';
   div.innerHTML += '<p class="smart-page-no">— Page ' + n + ' —</p>';
+  applyHighlightsToPage(div, n); // C2: render stored highlights as <mark>
   smartLoaded[n] = true;
 }
 async function showSmart() {
@@ -284,21 +350,49 @@ function putCanvasInto(el, canvasEl) {
   var im = document.createElement('img'); im.src = img; im.alt = '';
   el.appendChild(im);
 }
+// ---- H1: book-correct spreads -------------------------------------------
+// A real book has page 1 alone on the RIGHT: spreads are (1), (2,3),
+// (4,5), … The old pairing (1,2), (3,4), … put page 1 on the left, and a
+// single-page book showed page 1 twice (left clamped to 1, right also 1).
+function spreadFor(n, total) {
+  if (n <= 1) return { left: null, right: 1 };
+  var left = (n % 2 === 0) ? n : n - 1;
+  return { left: left, right: (left + 1 <= total) ? left + 1 : null };
+}
+// Target pageNum for the next/previous spread (its left page, or 1).
+// Returns the current pageNum when there is no further spread that way.
+function flipStepTarget(dir) {
+  var total = pdfDoc.numPages, cur = spreadFor(pageNum, total);
+  if (dir > 0) {
+    var nextLeft = (cur.right || cur.left) + 1;
+    return nextLeft > total ? pageNum : nextLeft;
+  }
+  var prevRight = (cur.left || cur.right) - 1;
+  if (prevRight <= 1) return 1;
+  return prevRight - 1;
+}
+function flipTarget(dir) {
+  if (window.innerWidth >= 760) return flipStepTarget(dir);
+  return Math.max(1, Math.min(pdfDoc.numPages, pageNum + dir));
+}
 async function showFlipbook() {
   var left = $('flipLeft'), right = $('flipRight');
   var isSpread = window.innerWidth >= 760;
-  var leftPage = isSpread ? (pageNum % 2 === 0 ? pageNum : pageNum - 1) : pageNum;
-  if (leftPage < 1) leftPage = 1;
   if (isSpread) {
+    var sp = spreadFor(pageNum, pdfDoc.numPages);
     left.style.display = '';
-    if (leftPage >= 1) putCanvasInto(left, await pageSnapshot(leftPage));
-    putCanvasInto(right, await pageSnapshot(Math.min(leftPage + 1, pdfDoc.numPages)));
+    if (sp.left) putCanvasInto(left, await pageSnapshot(sp.left));
+    else left.innerHTML = ''; // inside front cover: blank, as in a real book
+    if (sp.right) putCanvasInto(right, await pageSnapshot(sp.right));
+    else right.innerHTML = ''; // after the last even page: blank, as in a real book
+    var hint = $('flipHint');
+    if (hint) hint.textContent = 'Spread ' + (sp.left || '—') + '–' + (sp.right || '—') + ' of ' + pdfDoc.numPages;
   } else {
     left.style.display = 'none';
     putCanvasInto(right, await pageSnapshot(pageNum));
+    var hint2 = $('flipHint'); if (hint2) hint2.textContent = 'Page ' + pageNum + ' of ' + pdfDoc.numPages;
   }
   updateProgressUI(); saveProgress();
-  var hint = $('flipHint'); if (hint) hint.textContent = isSpread ? 'Spread ' + leftPage + '–' + Math.min(leftPage + 1, pdfDoc.numPages) + ' of ' + pdfDoc.numPages : 'Page ' + pageNum + ' of ' + pdfDoc.numPages;
 }
 function flipTo(target, dir) {
   if (flipBusy || !pdfDoc) return;
@@ -314,10 +408,22 @@ function flipTo(target, dir) {
   flipBusy = true;
   var front = $('flipLeafFront'), back = $('flipLeafBack');
   // Front shows the page being turned away; back shows the arriving page.
+  // In a spread the turning page is the right one going forward, the left
+  // one going back; single-page mode turns the visible page itself.
   (async function () {
     try {
-      putCanvasInto(front, await pageSnapshot(pageNum));
-      putCanvasInto(back, await pageSnapshot(target));
+      var isSpread = window.innerWidth >= 760;
+      var frontPage, backPage;
+      if (!isSpread) { frontPage = pageNum; backPage = target; }
+      else if (dir > 0) {
+        var curF = spreadFor(pageNum, pdfDoc.numPages), tgtF = spreadFor(target, pdfDoc.numPages);
+        frontPage = curF.right || curF.left; backPage = tgtF.left;
+      } else {
+        var curB = spreadFor(pageNum, pdfDoc.numPages), tgtB = spreadFor(target, pdfDoc.numPages);
+        frontPage = curB.left || curB.right; backPage = tgtB.right || tgtB.left;
+      }
+      putCanvasInto(front, await pageSnapshot(frontPage));
+      putCanvasInto(back, await pageSnapshot(backPage));
     } catch (e) {}
     leaf.classList.remove('anim-forward', 'anim-back');
     void leaf.offsetWidth; // restart animation
@@ -403,15 +509,21 @@ document.addEventListener('DOMContentLoaded', function () {
   $('pdfFile2').addEventListener('change', async function (e) {
     var f = e.target.files[0]; if (!f) return;
     var buf = await f.arrayBuffer(); S.fillWatermark();
-    await loadPdf(buf, f.name, 'local-' + f.name);
+    // C1: save under the same canonical 'book-…' id as a home upload, so
+    // progress/highlights are shared — and put the id in the URL so a
+    // reload reopens the same saved book.
+    var id = 'local-' + f.name;
+    try { id = await S.saveBookFile(f.name, 'pdf', buf, f.size); } catch (err) {}
+    try { history.replaceState(null, '', 'reader.html?book=' + encodeURIComponent(id)); } catch (err) {}
+    await loadPdf(buf, f.name, id);
   });
   // Mode selector
   document.querySelectorAll('[data-mode-btn]').forEach(function (b) {
     b.addEventListener('click', function () { setMode(b.dataset.modeBtn); });
   });
   // Nav
-  $('prevBtn').onclick = function () { if (mode === 'flipbook') flipTo(pageNum - (window.innerWidth >= 760 ? 2 : 1), -1); else goTo(pageNum - 1); };
-  $('nextBtn').onclick = function () { if (mode === 'flipbook') flipTo(pageNum + (window.innerWidth >= 760 ? 2 : 1), 1); else goTo(pageNum + 1); };
+  $('prevBtn').onclick = function () { if (mode === 'flipbook') flipTo(flipTarget(-1), -1); else goTo(pageNum - 1); };
+  $('nextBtn').onclick = function () { if (mode === 'flipbook') flipTo(flipTarget(1), 1); else goTo(pageNum + 1); };
   $('zoomIn').onclick = async function () { if (mode === 'original' && pdfDoc) { fitMode = 'custom'; scale = Math.min(scale + 0.2, 3); await renderOriginal(pageNum); } else if (mode === 'smart') { prefs.fontSize = Math.min(prefs.fontSize + 2, 28); applyPrefs(); } };
   $('zoomOut').onclick = async function () { if (mode === 'original' && pdfDoc) { fitMode = 'custom'; scale = Math.max(scale - 0.2, 0.5); await renderOriginal(pageNum); } else if (mode === 'smart') { prefs.fontSize = Math.max(prefs.fontSize - 2, 14); applyPrefs(); } };
   var fitW = $('fitWidthBtn'); if (fitW) fitW.onclick = async function () { fitMode = 'width'; if (pdfDoc) await renderOriginal(pageNum); };
@@ -448,7 +560,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var color = ($('highlightColor') && $('highlightColor').value) || '#ffe58a';
     var list = S.loadList(currentBookId, 'highlights');
     list.push({ page: pageNum, text: text.slice(0, 300), color: color, at: Date.now() });
-    S.saveList(currentBookId, 'highlights', list); renderSideLists(); status('Highlighted and saved.');
+    S.saveList(currentBookId, 'highlights', list); renderSideLists(); refreshSmartHighlights(); status('Highlighted and saved.');
   };
   var noteBtn = $('addNoteBtn'); if (noteBtn) noteBtn.onclick = function () {
     var inp = $('noteInput'); var text = inp.value.trim(); if (!text || !pdfDoc) return;
@@ -460,7 +572,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var bm = e.target.closest('[data-bm]'); if (bm) { goTo(S.loadList(currentBookId, 'bookmarks')[+bm.dataset.bm].page); closePanels(); return; }
     var bmd = e.target.closest('[data-bm-del]'); if (bmd) { var l = S.loadList(currentBookId, 'bookmarks'); l.splice(+bmd.dataset.bmDel, 1); S.saveList(currentBookId, 'bookmarks', l); renderSideLists(); return; }
     var hl = e.target.closest('[data-hl]'); if (hl) { goTo(S.loadList(currentBookId, 'highlights')[+hl.dataset.hl].page); closePanels(); return; }
-    var hld = e.target.closest('[data-hl-del]'); if (hld) { var l2 = S.loadList(currentBookId, 'highlights'); l2.splice(+hld.dataset.hlDel, 1); S.saveList(currentBookId, 'highlights', l2); renderSideLists(); return; }
+    var hld = e.target.closest('[data-hl-del]'); if (hld) { var l2 = S.loadList(currentBookId, 'highlights'); l2.splice(+hld.dataset.hlDel, 1); S.saveList(currentBookId, 'highlights', l2); renderSideLists(); refreshSmartHighlights(); return; }
     var nd = e.target.closest('[data-note-del]'); if (nd) { var l3 = S.loadList(currentBookId, 'notes'); l3.splice(+nd.dataset.noteDel, 1); S.saveList(currentBookId, 'notes', l3); renderSideLists(); return; }
   });
   var si = $('searchInput'); if (si) si.addEventListener('input', function () { clearTimeout(searchTimer); searchTimer = setTimeout(function () { doSearch(si.value); }, 350); });
@@ -470,15 +582,15 @@ document.addEventListener('DOMContentLoaded', function () {
     flipStage.addEventListener('click', function (e) {
       var r = flipStage.getBoundingClientRect();
       var x = (e.clientX - r.left) / r.width;
-      if (x < 0.35) flipTo(pageNum - (window.innerWidth >= 760 ? 2 : 1), -1);
-      else if (x > 0.65) flipTo(pageNum + (window.innerWidth >= 760 ? 2 : 1), 1);
+      if (x < 0.35) flipTo(flipTarget(-1), -1);
+      else if (x > 0.65) flipTo(flipTarget(1), 1);
     });
     var touchX = null;
     flipStage.addEventListener('touchstart', function (e) { touchX = e.changedTouches[0].clientX; }, { passive: true });
     flipStage.addEventListener('touchend', function (e) {
       if (touchX === null) return;
       var dx = e.changedTouches[0].clientX - touchX; touchX = null;
-      if (Math.abs(dx) > 40) flipTo(pageNum + (dx < 0 ? 1 : -1) * (window.innerWidth >= 760 ? 2 : 1), dx < 0 ? 1 : -1);
+      if (Math.abs(dx) > 40) flipTo(flipTarget(dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
     }, { passive: true });
   }
   // Keyboard
@@ -486,8 +598,8 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!pdfDoc) return;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
     if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 's' || e.key === 'c')) { e.preventDefault(); return; }
-    if (e.key === 'ArrowRight') { e.preventDefault(); mode === 'flipbook' ? flipTo(pageNum + (window.innerWidth >= 760 ? 2 : 1), 1) : goTo(pageNum + 1); }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); mode === 'flipbook' ? flipTo(pageNum - (window.innerWidth >= 760 ? 2 : 1), -1) : goTo(pageNum - 1); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); mode === 'flipbook' ? flipTo(flipTarget(1), 1) : goTo(pageNum + 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); mode === 'flipbook' ? flipTo(flipTarget(-1), -1) : goTo(pageNum - 1); }
     else if (e.key === 'f' || e.key === 'F') setMode(mode === 'flipbook' ? 'original' : 'flipbook');
     else if (e.key === 'b' || e.key === 'B') { var b = $('bookmarkBtn'); if (b) b.click(); }
     else if (e.key === 'Escape') { closePanels(); if (document.fullscreenElement) document.exitFullscreen(); }
