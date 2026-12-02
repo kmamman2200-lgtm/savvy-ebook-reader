@@ -26,6 +26,18 @@ var THEMES = {
   sepia: { body: { background: '#F5EEDD', color: '#433422' } },
   dark: { body: { background: '#14201B', color: '#EDEBE2' } }
 };
+// Immersion — this session only, real counts: percent started at, places
+// turned since then, minutes actually spent reading (clock advances only
+// while the tab is visible).
+var sessionStartPct = null, sessionTurned = 0, sessionVisibleMs = 0, lastPct = null;
+setInterval(function () { if (!document.hidden && book) sessionVisibleMs += 30000; }, 30000);
+function updateSessionUI() {
+  var el = $('sessionLabel'); if (!el || !book || sessionStartPct === null) return;
+  var mins = Math.floor(sessionVisibleMs / 60000);
+  el.textContent = 'This session: started at ' + sessionStartPct + '% • ' +
+    sessionTurned + (sessionTurned === 1 ? ' place' : ' places') + ' turned • ' +
+    mins + (mins === 1 ? ' minute' : ' minutes') + ' reading';
+}
 function applyPrefs() {
   document.body.dataset.readerTheme = prefs.theme || 'light';
   document.body.classList.toggle('dark', prefs.theme === 'dark');
@@ -37,6 +49,10 @@ function applyPrefs() {
   document.querySelectorAll('[data-mode-btn]').forEach(function (b) {
     b.classList.toggle('active', b.dataset.modeBtn === mode);
     b.setAttribute('aria-pressed', b.dataset.modeBtn === mode ? 'true' : 'false');
+  });
+  var activePreset = S.presetFor ? S.presetFor(prefs) : null;
+  document.querySelectorAll('[data-preset]').forEach(function (b) {
+    b.setAttribute('aria-pressed', b.dataset.preset === activePreset ? 'true' : 'false');
   });
   S.savePrefs(prefs);
   applyRenditionStyles();
@@ -55,6 +71,7 @@ function applyRenditionStyles() {
       rendition.themes.fontSize(prefs.fontSize + 'px');
       rendition.themes.override('font-family', fontFamily(), true);
       rendition.themes.override('line-height', String(prefs.lineHeight), true);
+      rendition.themes.override('p', { 'margin-bottom': prefs.paraSpacing + 'px' }, true);
     } else {
       // Original Page mode: keep the EPUB's own fonts/sizes; only theme bg.
       rendition.themes.fontSize('100%');
@@ -79,8 +96,15 @@ function updateProgressUI() {
     var bar = $('progressBar'); if (bar) bar.style.width = pct + '%';
     var wrap = $('progressWrap'); if (wrap) wrap.setAttribute('aria-valuenow', String(pct));
     var lbl = $('progressLabel');
-    if (lbl) lbl.textContent = pct + '% • ' + (loc.start.displayedPage || '') + ' • Chapter ' + chapterIndex(loc.start.href);
+    if (lbl) {
+      var text = pct + '% • ' + (loc.start.displayedPage || '') + ' • Chapter ' + chapterIndex(loc.start.href);
+      var m = S.milestoneFor ? S.milestoneFor(pct) : '';
+      lbl.textContent = m ? text + ' • ' + m : text;
+    }
     var info = $('pageInfo'); if (info) info.textContent = pct + '% • Chapter ' + chapterIndex(loc.start.href);
+    if (sessionStartPct === null) { sessionStartPct = pct; lastPct = pct; }
+    else if (pct !== lastPct) { sessionTurned++; lastPct = pct; }
+    updateSessionUI();
   } catch (e) {}
 }
 function chapterIndex(href) {
@@ -446,6 +470,17 @@ document.addEventListener('DOMContentLoaded', function () {
     prefs.theme = order[(order.indexOf(prefs.theme) + 1) % order.length];
     applyPrefs();
   };
+  // Comfort presets — one tap sets font / line height / margins /
+  // paragraph spacing together, then saves the choice.
+  document.querySelectorAll('[data-preset]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var pr = S.READING_PRESETS && S.READING_PRESETS[b.dataset.preset];
+      if (!pr) return;
+      prefs.fontSize = pr.fontSize; prefs.lineHeight = pr.lineHeight;
+      prefs.margins = pr.margins; prefs.paraSpacing = pr.paraSpacing;
+      applyPrefs();
+    });
+  });
   var ts = $('themeSelect'); if (ts) ts.addEventListener('change', function () { prefs.theme = ts.value; applyPrefs(); });
   var fsa = $('fontMinus'); if (fsa) fsa.onclick = function () { prefs.fontSize = Math.max(prefs.fontSize - 2, 14); applyPrefs(); };
   var fsb = $('fontPlus'); if (fsb) fsb.onclick = function () { prefs.fontSize = Math.min(prefs.fontSize + 2, 28); applyPrefs(); };
