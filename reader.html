@@ -207,13 +207,13 @@
     <button class="float-chevron float-chevron-left" id="floatPrev" type="button" aria-label="Previous page">‹</button>
     <button class="float-chevron float-chevron-right" id="floatNext" type="button" aria-label="Next page">›</button>
     <div class="float-nav" id="floatNav" role="group" aria-label="Page navigation">
-      <button class="float-nav-btn" id="floatPrevBtn" type="button" aria-label="Previous page">‹ Prev</button>
+      <button class="float-nav-btn float-nav-chev" id="floatPrevBtn" type="button" aria-label="Previous page" title="Previous page">‹</button>
       <span class="float-pill" id="floatPagePill" aria-live="polite">—</span>
       <span class="float-scrub-wrap">
         <span class="float-bubble" id="scrubBubble" hidden>1</span>
         <input type="range" id="pageScrub" min="1" max="1" step="1" value="1" aria-label="Scrub to a page">
       </span>
-      <button class="float-nav-btn" id="floatNextBtn" type="button" aria-label="Next page">Next ›</button>
+      <button class="float-nav-btn float-nav-chev" id="floatNextBtn" type="button" aria-label="Next page" title="Next page">›</button>
       <label class="float-goto">Go to <input type="number" id="floatGoPage" min="1" inputmode="numeric" aria-label="Go to page"> <button class="float-nav-btn float-go-btn" id="floatGoBtn" type="button">Go</button></label>
     </div>
   </div>
