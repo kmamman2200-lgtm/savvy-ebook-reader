@@ -202,6 +202,41 @@
     var e = localStorage.getItem('savvyReaderEmail') || '';
     return [n, e].filter(Boolean).join(' • ') || 'SAVVY Publications';
   }
+  // ---- Per-device forensic id (2026-12-03, screenshot protection) ----
+  // The demo has no accounts, so no name/email may ever be stamped on a
+  // page as a trace mark. Instead each browser gets one random id, stored
+  // only in this browser's localStorage, never sent anywhere. Pages carry
+  // only a short non-reversible code derived from it (cyrb53, base36),
+  // e.g. "SV-7KQ2XA" — enough to match a leaked screenshot to a device,
+  // and the raw id never leaves the device. anti-screenshot.js uses the
+  // same key + algorithm (it loads before this file), so the code agrees.
+  function getOrCreateDeviceId() {
+    try {
+      var id = localStorage.getItem('savvyDeviceId.v1');
+      if (!id) {
+        var buf = new Uint8Array(10);
+        if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(buf);
+        else for (var i = 0; i < buf.length; i++) buf[i] = Math.floor(Math.random() * 256);
+        id = Array.prototype.map.call(buf, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+        localStorage.setItem('savvyDeviceId.v1', id);
+      }
+      return id;
+    } catch (e) { return 'local'; }
+  }
+  function deviceCode() {
+    var id = getOrCreateDeviceId();
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (var i = 0; i < id.length; i++) {
+      var ch = id.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    var s = (h2 >>> 0).toString(36).toUpperCase();
+    while (s.length < 6) s = '0' + s;
+    return 'SV-' + s.slice(0, 6);
+  }
   function fillWatermark() {
     var t = watermarkText();
     var el = document.getElementById('watermarkText');
@@ -822,6 +857,7 @@
     loadList: loadList, saveList: saveList, saveProgress: saveProgress,
     loadProgress: loadProgress, legacyPage: legacyPage,
     watermarkText: watermarkText, fillWatermark: fillWatermark,
+    getOrCreateDeviceId: getOrCreateDeviceId, deviceCode: deviceCode,
     contentHash: contentHash,
     detectBookLang: detectBookLang, normalizeLangCode: normalizeLangCode,
     applyBookLang: applyBookLang,
