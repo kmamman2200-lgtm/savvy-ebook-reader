@@ -207,6 +207,11 @@
         <button type="button" class="float-nav-btn" data-mode-btn="flipbook" aria-pressed="false">Flipbook</button>
       </span>
     </div>
+    <!-- FIT-PAGE (2026-12-03): fullscreen page pill — visible only in
+         fullscreen (see styles.css .fs-page-pill), never fades, so the
+         page number is always on screen even when the toolbar and the
+         floating bar have faded. Fed by updateProgressUI(). -->
+    <div class="fs-page-pill" id="fsPagePill" aria-hidden="true" title="Press Esc to exit fullscreen">—</div>
   </div>
   </div><!-- /reader-shell -->
   <p class="muted reader-help" style="text-align:center">Smart Reading reflows the EPUB text (Bangla stays as real text). Original Page keeps the EPUB's own layout. Flipbook turns pages like a real book. Shortcuts: ← → turn pages • F flipbook • B bookmark • Esc close panels • tap a page edge or swipe to turn • drag the bottom slider to scrub</p>
