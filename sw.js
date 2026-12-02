@@ -9,7 +9,7 @@
 // The fetch handler NEVER serves index.html for a failed .js request:
 // a failed script gets an empty 504 JavaScript response instead, and
 // only a failed navigation falls back to index.html.
-const CACHE = 'savvy-reader-v24'; // v24: top-space fix — faded toolbar collapses to a 10px reveal strip, tighter stage/container top padding while reading, Fit buttons show active state; v23 content unchanged
+const CACHE = 'savvy-reader-v25'; // v25: fullscreen re-entry (synchronous request, no timer), zoomed-Original drag-pan + global keyboard, flip queue count, click-after-drag fix, Smart Bengali ZWNJ/y-tolerance/broken-extraction note; v24 content otherwise unchanged
 const SHELL = ['./', 'index.html', 'reader.html', 'epub.html', 'styles.css', 'amazing.css', 'app.js', 'reader.js', 'epub.js', 'reader-shared.js', 'library-3d.js', 'anti-screenshot.js', 'share.js', 'amazing.js',
   'vendor/pdf.min.js', 'vendor/pdf.worker.min.js', 'vendor/jszip.min.js', 'vendor/epub.min.js',
   'fonts/kalpurush.ttf',
