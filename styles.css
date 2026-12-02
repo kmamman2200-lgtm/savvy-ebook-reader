@@ -421,3 +421,68 @@ body.dark .result-list li{border-color:#2C4237}
   .reader-toolbar{top:0}
   .epub-viewer{height:64vh;min-height:380px}
 }
+
+/* ============================================================
+   RESPONSIVE FIT FIX (2026-12-02) — the page must fit the
+   screen at 100% zoom AND at 150–200% browser zoom, on mobile
+   and PC. Culprits found (each fixed by a real constraint
+   below; the overflow-x:clip safety net at the end is NOT the
+   fix, it only guards against anything missed):
+   1. .mode-switch — ~330px fixed segmented control with
+      flex-shrink:0, wider than the 332px content column at
+      360px and far wider than the ~152px column at 200% zoom
+      on a 360px phone. Now full-width with flexible buttons.
+   2. .reader-title — min-width:180px forced the toolbar row
+      wider than narrow viewports. Now min-width:0, ellipsises.
+   3. .grid / .steps / .why-grid — minmax(250px/220px,1fr)
+      tracks cannot shrink below 250/220px, so they overflowed
+      the content column at high zoom (effective width < 250px).
+      Now min(250px/220px,100%).
+   4. input[type=file] — intrinsic ~300px width, wider than the
+      upload card content at 360px / high zoom. Now capped.
+   5. #chapterSelect (EPUB) — a <select> sizes to its longest
+      chapter title, unbounded; could exceed the viewport.
+      Now capped to its container.
+   6. .settings-row label — inline-flex with no wrap, so a label
+      (range slider + value) could not shrink below ~200px.
+      Now wraps internally and caps at the row width.
+   7. Header logo (24px) + nav crowded a 360px header.
+      Now smaller below 480px.
+   8. .btn white-space:nowrap — long labels could not wrap
+      inside full-width mobile buttons. Now wraps in hero /
+      upload buttons below 760px.
+   Images: the 2048–2240px nature-v2 photos were already
+   constrained by CSS (width:100% / object-fit:cover); the
+   global img max-width below locks that in for every image,
+   including JS-generated flipbook/thumbnail images.
+   ============================================================ */
+html,body{overflow-x:clip}
+img,canvas,video,iframe,svg{max-width:100%}
+img{height:auto}
+.reader-title{min-width:0}
+.mode-switch{max-width:100%;min-width:0}
+.mode-switch button{min-width:0}
+.grid{grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr))}
+.steps{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
+.why-grid{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
+input[type=file]{max-width:100%}
+.settings-row label{flex-wrap:wrap;max-width:100%;min-width:0}
+.settings-row select,.settings-row input[type=number]{max-width:100%}
+#chapterSelect{max-width:100%}
+.epub-viewer-wrap{overflow:hidden}
+.result-list button{max-width:100%;overflow-wrap:anywhere}
+@media(max-width:760px){
+  .mode-switch{width:100%}
+  .mode-switch button{flex:1 1 0;padding:0 8px;font-size:13px}
+  .hero-actions .btn{white-space:normal;height:auto;min-height:52px;line-height:1.35;padding-top:12px;padding-bottom:12px}
+  #uploadBtn{white-space:normal;height:auto;min-height:52px;line-height:1.35}
+  .hero-copy{padding:28px 20px}
+}
+@media(max-width:480px){
+  header{padding:12px 14px}
+  .logo{font-size:20px}
+  .logo small{font-size:11px}
+  nav a{margin-left:12px;font-size:14px}
+  .container{padding:12px}
+  .mode-switch button{font-size:12px;padding:0 6px}
+}
