@@ -733,3 +733,135 @@ input[type=file]{max-width:100%}
 .collection-books li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--border)}
 .collection-books li:first-child{border-top:0}
 .collection-book-actions{display:flex;gap:8px;align-items:center}
+
+/* ============================================================
+   3D LIBRARY (2026-12-02, child 3) — visiting SAVVY should
+   feel like walking into a real library: wooden shelves
+   receding in perspective, book spines standing in 3D, books
+   you can pull out and open, warm light, depth.
+   CSS 3D transforms / perspective ONLY — no WebGL, no canvas,
+   no heavy libraries. The sibling agent's generated images
+   (images/library-3d/) never arrived, so every cover here is
+   built from the existing nature-v2 photos + the v2 palette
+   (ice blue + deep pine + warm stone/ivory) — no new files
+   needed. All motion is transform/opacity only (250–350ms,
+   ease-out; the cover-open is 800ms), and the
+   prefers-reduced-motion block at the end of this section
+   flattens every 3D pose and kills every animation, so the
+   site works perfectly with 3D disabled. No fake books: the
+   shelf holds the two real sample files only; the third slot
+   is honestly an empty space for the reader's own upload.
+   ============================================================ */
+.library-wall{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-sm);padding:24px 24px 8px;margin:20px 0;overflow:hidden}
+.library-wall h2{margin:0 0 4px}
+.library-wall .muted{margin:0 0 8px}
+/* The shelf scene: one perspective origin for the whole row, so
+   the outer books recede like a real shelf seen straight on. */
+.shelf-scene{perspective:1200px;perspective-origin:50% 30%;padding:28px 8px 0}
+.shelf-row{display:flex;flex-wrap:wrap;gap:26px;align-items:flex-end;justify-content:center;transform-style:preserve-3d}
+/* A 3D book: front cover (translateZ +depth/2), back, spine on
+   the left edge and a page block on the right edge. Depth 26px. */
+.shelf-book{position:relative;width:158px;height:218px;flex:0 1 auto;transform-style:preserve-3d;transform:rotateY(-16deg);transition:transform 300ms var(--ease)}
+.shelf-book:nth-child(2){transform:rotateY(-4deg)}
+.shelf-book:nth-child(3){transform:rotateY(10deg)}
+.shelf-book-face{position:absolute;inset:0;border-radius:2px 6px 6px 2px}
+.shelf-book-cover{transform:translateZ(13px);background-color:var(--pine);background-image:linear-gradient(180deg,rgba(14,42,34,.05) 30%,rgba(14,42,34,.8) 100%),var(--img-dawn);background-size:cover,cover;background-position:center,center;color:#F4F7F3;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:left;padding:16px;box-shadow:inset 0 0 0 1px rgba(244,247,243,.12)}
+.shelf-book-cover.epub-cover{background-image:linear-gradient(180deg,rgba(14,42,34,.05) 30%,rgba(14,42,34,.8) 100%),var(--img-lake)}
+.shelf-book-cover::after{content:"SAVVY";position:absolute;top:10px;right:12px;font-family:var(--font-ui);font-size:11px;font-weight:700;letter-spacing:.14em;opacity:.85}
+.shelf-book-title{font-family:var(--font-display);font-size:18px;font-weight:700;line-height:1.25;margin:0 0 2px}
+.shelf-book-meta{font-size:12px;color:#D8E2D9;margin:0 0 10px}
+.shelf-book .btn{position:relative;z-index:2}
+.shelf-book-back{transform:rotateY(180deg) translateZ(13px);background:var(--pine-deep)}
+.shelf-book-spine{left:0;top:0;bottom:0;width:26px;border-radius:2px 0 0 2px;background:linear-gradient(90deg,#0A1F19,#16382E 55%,#0A1F19);transform:rotateY(-90deg);transform-origin:left center;box-shadow:inset -2px 0 3px rgba(0,0,0,.35)}
+.shelf-book-pages{right:0;top:2px;bottom:2px;width:26px;background:repeating-linear-gradient(90deg,#FCFBF7 0 2px,#E7E3D9 2px 3px);transform:rotateY(90deg);transform-origin:right center;box-shadow:inset 2px 0 3px rgba(0,0,0,.18)}
+/* Hover / keyboard focus: the book pulls out of the shelf
+   toward the reader — tilt flattens, it lifts and comes
+   forward (translateZ). The whole row stays put; only the
+   one book moves, and only in transform. */
+@media (hover:hover){
+  .shelf-book:hover,.shelf-book:focus-within{transform:rotateY(-5deg) translateZ(30px) translateY(-10px)}
+  .shelf-book:nth-child(2):hover,.shelf-book:nth-child(2):focus-within{transform:rotateY(-2deg) translateZ(30px) translateY(-10px)}
+  .shelf-book:nth-child(3):hover,.shelf-book:nth-child(3):focus-within{transform:rotateY(3deg) translateZ(30px) translateY(-10px)}
+}
+.shelf-book:focus-within{transform:rotateY(-5deg) translateZ(30px) translateY(-10px)}
+/* The empty slot: an honestly empty space — a dashed upright
+   outline, never a fake book. Same 3D pose as its neighbours. */
+.shelf-book-empty{background:transparent;border:2px dashed var(--border-strong);border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:16px;color:var(--muted)}
+.shelf-book-empty strong{font-family:var(--font-display);font-size:16px;color:var(--text)}
+.shelf-book-empty p{font-size:13px;margin:0}
+/* The wooden plank the shelf stands on: layered CSS gradients
+   only (warm wood tones, decorative — never behind text), with
+   a soft floor shadow so the shelf floats over the page. */
+.shelf-plank{height:18px;margin:0 -24px;background:linear-gradient(180deg,#8A5E35 0%,#6B4A2F 35%,#54371F 70%,#3E2A17 100%);border-top:2px solid #A87B4F;box-shadow:0 14px 22px -8px rgba(14,42,34,.35)}
+.shelf-shadow{height:26px;margin:0 -24px;background:radial-gradient(ellipse 55% 100% at 50% 0%,rgba(14,42,34,.16),rgba(14,42,34,0) 70%)}
+/* Shelf reveal on scroll: opacity + 12px rise, once, via
+   .in-view from library-3d.js. Without JS the shelves simply
+   render in their final state (no .shelf-reveal class). */
+.shelf-reveal{opacity:0;transform:translateY(12px);transition:opacity 500ms var(--ease),transform 500ms var(--ease)}
+.shelf-reveal.in-view{opacity:1;transform:translateY(0)}
+/* The featured sample cards become a real shelf too: the grid
+   gets perspective, each card pulls out on hover, and a wooden
+   plank runs under the whole row. */
+.featured-grid.shelf-3d{perspective:1400px;perspective-origin:50% 20%}
+.featured-grid.shelf-3d .book{transform-style:preserve-3d}
+@media (hover:hover){
+  .featured-grid.shelf-3d .book:hover{transform:translateY(-6px) translateZ(26px) rotateY(-7deg)}
+}
+.featured-grid.shelf-3d .book:focus-within{transform:translateY(-6px) translateZ(26px) rotateY(-7deg)}
+.featured-grid.shelf-3d::after{content:"";grid-column:1/-1;height:16px;margin-top:-8px;background:linear-gradient(180deg,#8A5E35 0%,#6B4A2F 35%,#54371F 70%,#3E2A17 100%);border-top:2px solid #A87B4F;border-radius:2px;box-shadow:0 12px 18px -8px rgba(14,42,34,.3)}
+/* Saved books shown as a real shelf: each saved-book row gets a
+   small 3D book spine standing at its left edge (CSS only —
+   renderList() in app.js is untouched), and each collection is
+   a shelf with a plank under its books. */
+#saved-library .saved-book{position:relative}
+#saved-library .saved-book::before{content:"";flex:0 0 auto;width:36px;height:54px;border-radius:2px 4px 4px 2px;background:linear-gradient(135deg,rgba(14,42,34,.25),rgba(14,42,34,.85)),var(--img-lake);background-size:cover;background-position:center;box-shadow:inset 3px 0 0 rgba(0,0,0,.28),2px 3px 6px rgba(14,42,34,.25);transform:perspective(320px) rotateY(-18deg)}
+#saved-library .saved-book:hover::before{transform:perspective(320px) rotateY(-8deg) translateZ(6px)}
+#saved-library .saved-book::before{transition:transform 250ms var(--ease)}
+.collection{position:relative}
+.collection::after{content:"";display:block;height:12px;margin-top:12px;background:linear-gradient(180deg,#8A5E35 0%,#6B4A2F 45%,#3E2A17 100%);border-top:2px solid #A87B4F;border-radius:2px;box-shadow:0 8px 14px -6px rgba(14,42,34,.3)}
+/* ---- Book-open moment (reader.html / epub.html) ----
+   A brief, pointer-transparent overlay: a 3D book whose cover
+   rotates open into the reading view, then the whole overlay
+   fades away. It never blocks clicks, focus or reading, and
+   library-3d.js removes it ~1.3s after it appears. */
+.book-open{position:fixed;inset:0;z-index:110;display:flex;align-items:center;justify-content:center;background:rgba(13,41,33,.55);pointer-events:none;opacity:0;transition:opacity 250ms var(--ease)}
+.book-open[hidden]{display:none}
+.book-open.show{opacity:1}
+.book-open.leaving{opacity:0}
+.book-open-3d{position:relative;width:220px;height:300px;perspective:1000px;transform-style:preserve-3d}
+.book-open-pages{position:absolute;inset:6px 8px 6px 16px;background:repeating-linear-gradient(180deg,#FCFBF7 0 26px,#EDE9DF 26px 27px);border-radius:2px 6px 6px 2px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.book-open-cover{position:absolute;inset:0;transform-origin:left center;transform-style:preserve-3d;background-color:var(--pine);background-image:linear-gradient(180deg,rgba(14,42,34,.05) 30%,rgba(14,42,34,.8) 100%),var(--img-dawn);background-size:cover,cover;background-position:center,center;border-radius:2px 6px 6px 2px;color:#F4F7F3;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:20px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.book-open-cover::after{content:"SAVVY";position:absolute;top:12px;right:14px;font-size:12px;font-weight:700;letter-spacing:.14em;opacity:.85}
+.book-open-title{font-family:var(--font-display);font-size:21px;font-weight:700;line-height:1.25;margin:0 0 4px}
+.book-open-format{font-size:13px;font-weight:600;color:#D8E2D9}
+.book-open-cover.opening{animation:bookCoverOpen 800ms var(--ease) forwards}
+@keyframes bookCoverOpen{from{transform:rotateY(0)}to{transform:rotateY(-155deg)}}
+/* Dark theme: shelves stay warm wood + pine (a library at night);
+   the empty slot and plank keep their borders readable. */
+body.dark .library-wall{background:#152A22;border-color:#2C4237}
+body.dark .shelf-book-empty{border-color:#3D5245;color:#A9B8AC}
+body.dark .shelf-book-empty strong{color:#E8EDE7}
+body.dark .featured-grid.shelf-3d::after,body.dark .shelf-plank,body.dark .collection::after{box-shadow:0 12px 18px -8px rgba(0,0,0,.5)}
+/* 3D OFF under prefers-reduced-motion (hard requirement): every
+   3D pose flattens, every animation/transition dies, the
+   book-open overlay never appears at all (library-3d.js also
+   skips it), and the shelf reveal renders in its final state. */
+@media (prefers-reduced-motion:reduce){
+  .shelf-book,.shelf-book:nth-child(2),.shelf-book:nth-child(3),.shelf-book:hover,.shelf-book:focus-within,.featured-grid.shelf-3d .book,.featured-grid.shelf-3d .book:hover,.featured-grid.shelf-3d .book:focus-within,#saved-library .saved-book::before{transform:none!important;transition:none!important;animation:none!important}
+  .book-open{display:none!important}
+  .shelf-reveal{opacity:1!important;transform:none!important;transition:none!important}
+}
+/* Small screens: smaller books, tighter gaps, still no overflow
+   — the row wraps, the plank spans the card, nothing scrolls
+   sideways at 360px or at 200% zoom. */
+@media (max-width:560px){
+  .library-wall{padding:20px 16px 8px}
+  .shelf-scene{padding-top:20px}
+  .shelf-row{gap:14px}
+  .shelf-book{width:108px;height:152px}
+  .shelf-book-title{font-size:14px}
+  .shelf-book-meta{font-size:11px;margin-bottom:6px}
+  .shelf-book .btn{padding:0 10px;font-size:13px;min-height:36px;height:36px}
+  .shelf-plank,.shelf-shadow{margin:0 -16px}
+  .book-open-3d{width:170px;height:232px}
+}
