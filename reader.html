@@ -18,11 +18,21 @@
   <nav><a href="index.html">Home</a> <a href="reader.html" aria-current="page">Reader</a> <a href="epub.html">EPUB</a></nav>
 </header>
 <main class="container reader-page">
+  <section class="reader-band" aria-label="PDF reader">
+    <div class="reader-band-copy">
+      <h1>PDF Reader</h1>
+      <p>Smart Reading, Original Page or Flipbook — your place is saved automatically.</p>
+    </div>
+    <figure class="reader-band-photo">
+      <img src="images/nature-v2/snowy-dawn.jpg" alt="" width="1124" height="750">
+    </figure>
+  </section>
+
   <div class="notice"><strong>Your book is read in this browser only.</strong> Pages are shown as images — there is no download button and no file link. Copy, right-click save and print are disabled in this viewer. <strong>Screenshots are disabled in this reader</strong> — the page blanks itself if you switch away, press PrintScreen, or use a screenshot shortcut, and a watermark with your account name/email is stamped on every page. <strong>Honest note:</strong> no website can fully stop a phone or computer screenshot taken by the operating system — this deters casual screenshots and makes any leaked screenshot traceable to the reader's account. True blocking needs a native app. Right-click / text-selection blocking is UI friction only, not security.</div>
 
   <div class="reader-toolbar" id="readerToolbar" role="toolbar" aria-label="Reader controls">
     <div class="toolbar-row">
-      <a class="btn secondary toolbar-back" href="index.html">← Library</a>
+      <a class="btn btn-secondary btn-sm toolbar-back" href="index.html">← Library</a>
       <h2 id="bookTitle" class="reader-title">No book loaded yet</h2>
       <div class="mode-switch" role="group" aria-label="Reading mode">
         <button type="button" data-mode-btn="smart" aria-pressed="true">Smart Reading</button>
@@ -31,27 +41,27 @@
       </div>
     </div>
     <div class="toolbar-row toolbar">
-      <button id="prevBtn" type="button">← Previous</button>
+      <button class="btn btn-secondary btn-sm" id="prevBtn" type="button">← Previous</button>
       <span id="pageInfo">Page — of —</span>
-      <button id="nextBtn" type="button">Next →</button>
-      <button id="zoomOut" type="button" aria-label="Zoom out">Zoom −</button>
-      <button id="zoomIn" type="button" aria-label="Zoom in">Zoom +</button>
-      <button id="fitWidthBtn" type="button">Fit width</button>
-      <button id="fitHeightBtn" type="button">Fit page</button>
-      <button id="tocBtn" type="button">Contents</button>
-      <button id="searchBtn" type="button">Search</button>
-      <button id="notesBtn" type="button">Bookmarks <span id="bookmarkCount">0</span></button>
-      <button id="themeBtn" type="button" aria-label="Cycle reading theme">Theme</button>
-      <button id="bookmarkBtn" type="button" class="primary">Bookmark this page</button>
-      <button id="fullscreenBtn" type="button">Fullscreen</button>
+      <button class="btn btn-secondary btn-sm" id="nextBtn" type="button">Next →</button>
+      <button class="btn btn-secondary btn-sm" id="zoomOut" type="button" aria-label="Zoom out">Zoom −</button>
+      <button class="btn btn-secondary btn-sm" id="zoomIn" type="button" aria-label="Zoom in">Zoom +</button>
+      <button class="btn btn-secondary btn-sm" id="fitWidthBtn" type="button">Fit width</button>
+      <button class="btn btn-secondary btn-sm" id="fitHeightBtn" type="button">Fit page</button>
+      <button class="btn btn-secondary btn-sm" id="tocBtn" type="button">Contents</button>
+      <button class="btn btn-secondary btn-sm" id="searchBtn" type="button">Search</button>
+      <button class="btn btn-secondary btn-sm" id="notesBtn" type="button">Bookmarks <span id="bookmarkCount">0</span></button>
+      <button class="btn btn-secondary btn-sm" id="themeBtn" type="button" aria-label="Cycle reading theme">Theme</button>
+      <button class="btn btn-primary btn-sm" id="bookmarkBtn" type="button">Bookmark this page</button>
+      <button class="btn btn-secondary btn-sm" id="fullscreenBtn" type="button">Fullscreen</button>
     </div>
     <div class="toolbar-row toolbar settings-row">
-      <label>Font <button id="fontMinus" type="button" aria-label="Smaller font">A−</button> <span id="fontSizeVal">18px</span> <button id="fontPlus" type="button" aria-label="Larger font">A+</button></label>
+      <label>Font <button class="btn btn-secondary btn-icon" id="fontMinus" type="button" aria-label="Smaller font">A−</button> <span id="fontSizeVal">18px</span> <button class="btn btn-secondary btn-icon" id="fontPlus" type="button" aria-label="Larger font">A+</button></label>
       <label>Theme <select id="themeSelect" aria-label="Reading theme"><option value="light">Light</option><option value="paper">Paper</option><option value="sepia">Sepia</option><option value="dark">Night</option></select></label>
       <label>Line <input type="range" id="lineHeightRange" min="1.3" max="2.2" step="0.1" value="1.7" aria-label="Line height"> <span id="lineHeightVal">1.7</span></label>
       <label>Margins <input type="range" id="marginRange" min="8" max="64" step="4" value="24" aria-label="Margins"> <span id="marginVal">24px</span></label>
       <label>Font <select id="fontSelect" aria-label="Font"><option value="serif">Serif</option><option value="sans">Sans</option></select></label>
-      <label>Go to page <input type="number" id="goPage" min="1" style="width:70px" aria-label="Go to page"> <button id="goBtn" type="button">Go</button></label>
+      <label>Go to page <input type="number" id="goPage" min="1" style="width:70px" aria-label="Go to page"> <button class="btn btn-secondary btn-sm" id="goBtn" type="button">Go</button></label>
       <label class="sound-label"><input type="checkbox" id="soundToggle"> Page-turn sound</label>
     </div>
     <div class="progress-wrap" id="progressWrap" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-bar" id="progressBar"></div></div>
@@ -73,10 +83,10 @@
     <ul id="bookmarkList" class="result-list"><li class="muted">No bookmarks yet.</li></ul>
     <h3>Highlights</h3>
     <p><label>Highlight colour <input type="color" id="highlightColor" value="#ffe58a" aria-label="Highlight colour"></label>
-    <button id="highlightBtn" type="button">Highlight selected text</button></p>
+    <button class="btn btn-secondary btn-sm" id="highlightBtn" type="button">Highlight selected text</button></p>
     <ul id="highlightList" class="result-list"><li class="muted">No highlights yet.</li></ul>
     <h3>Notes</h3>
-    <p><input type="text" id="noteInput" placeholder="Write a short note for this page…"> <button id="addNoteBtn" type="button">Add note</button></p>
+    <p><input type="text" id="noteInput" placeholder="Write a short note for this page…"> <button class="btn btn-secondary btn-sm" id="addNoteBtn" type="button">Add note</button></p>
     <ul id="noteList" class="result-list"><li class="muted">No notes yet.</li></ul>
   </section>
 
