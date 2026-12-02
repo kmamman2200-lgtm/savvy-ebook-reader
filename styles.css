@@ -46,11 +46,10 @@
   --border:#DFE4DC; --border-strong:#C9CFC6;
   --danger:#B42318; --danger-soft:#FDECEA; --ok:#276B3F; --ok-soft:#EAF4EC;
   --warning:#7A4E00; --warning-soft:#F6EDD8; --info:#174C3A; --info-soft:#E3EDE7; --accent-text:#174C3A;
-  /* v2 nature images (original illustrations generated for
-     SAVVY Publications). Swap these four URLs
-     to change every photo on the site — no other edits needed. */
-  --img-hero:url("images/nature-v2/green-hill-valley-reader.jpg");
-  --img-ridge:url("images/nature-v2/snow-peak-hiker-hero.jpg");
+  /* The five nature-v2 photos are used as <img> elements on the home
+     page (hero, nature strip, reading moment), one use each — never
+     as CSS backgrounds there. Two remain as backgrounds on the
+     reader pages only (book-open cover, EPUB empty-state art): */
   --img-lake:url("images/nature-v2/mountain-lake-dawn.jpg");
   --img-dawn:url("images/nature-v2/glacier-ice-detail.jpg");
   /* Focus ring — visible on light and dark surfaces */
@@ -112,7 +111,7 @@ nav a[aria-current="page"]::after{transform:scaleX(1)}
 .hero-copy{padding:var(--s7) var(--s6);display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
 .hero-copy::before{content:"";display:block;width:56px;height:3px;background:var(--amber);border-radius:2px;margin-bottom:20px}
 .hero .eyebrow{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#D8E4D9;background:rgba(216,228,217,.12);border:1px solid rgba(216,228,217,.45);border-radius:999px;padding:6px 14px;margin-bottom:14px}
-.hero h1{margin:0 0 8px;font-size:var(--fs-display);color:#F4F7F3}
+.hero h1{margin:0 0 8px;font-size:var(--fs-display);color:#F4F7F3;text-wrap:balance}
 .hero p{margin:8px 0;color:#C7D2C9;max-width:560px;font-size:1.125rem;line-height:1.65}
 .hero .hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
 .hero .hero-note{margin-top:16px;font-size:var(--fs-ui);color:var(--sage-mist)}
@@ -243,38 +242,29 @@ nav a[aria-current="page"]::after{transform:scaleX(1)}
 /* Button rows: clean alignment — one baseline, equal gaps */
 .btn-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 
-/* ---------- First-visit onboarding (2026-12-02) ----------
-   Dismissible welcome banner + free-sample card. Ice surface, pine
-   text (13.92:1 on ivory / 8.46:1 on ice), muted 6.78:1 — all AA.
-   In-flow only, never an overlay; no new motion added (the .card
-   fadeUp is already killed under prefers-reduced-motion). One primary
-   per section: the sample button in the banner, the PDF sample button
-   in the sample card; the EPUB sample is Secondary. */
-.welcome-banner{display:flex;flex-wrap:wrap;align-items:center;gap:16px;background:var(--ice-soft);border:1px solid var(--ice-line);border-radius:var(--r-lg);padding:18px 20px;margin:16px 0;box-shadow:var(--shadow-sm)}
-.welcome-banner[hidden]{display:none}
-.welcome-text{flex:1 1 280px;min-width:0}
-.welcome-title{font-family:var(--font-display);font-size:1.15rem;font-weight:700;line-height:1.35;color:var(--pine);margin:0 0 4px}
-.welcome-text .muted{margin:0}
-.welcome-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:0;flex:none}
-.sample-card{border-top:3px solid var(--ice-line)}
-.sample-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:16px 0 8px}
-@media (max-width:560px){.welcome-actions .btn,.sample-actions .btn{flex:1 1 100%}}
-body.dark .welcome-banner{background:#152A22;border-color:#2C4237}
-body.dark .welcome-title{color:#E8EDE6}
+/* Hidden sections stay hidden: empty home-page sections (saved books,
+   collections, continue reading) start hidden in the HTML and are
+   only unhidden by app.js when they have real content. */
+[hidden]{display:none!important}
 
 /* ---------- Cards, grid, books ---------- */
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s5);margin:16px 0;box-shadow:var(--shadow-sm);animation:fadeUp 350ms var(--ease) backwards}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
 .book{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow-sm);transition:transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease);animation:fadeUp 350ms var(--ease) backwards}
 .book:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
-.book-cover{height:190px;background-color:var(--pine);background-image:linear-gradient(180deg,rgba(14,42,34,.02) 30%,rgba(14,42,34,.78) 100%),var(--img-dawn);background-size:cover,cover;background-position:center,center;color:#F4F7F3;display:flex;align-items:flex-end;justify-content:flex-start;text-align:left;padding:20px;font-family:var(--font-display);font-size:22px;font-weight:700;position:relative;border-bottom:3px solid var(--amber)}
+/* Sample-book covers are typographic (solid pine, no photo): the five
+   nature-v2 photos each appear exactly once on this page, as <img>
+   elements (hero, nature strip, reading moment) — never repeated as
+   cover backgrounds. The format word is the cover art; the card
+   heading below carries the book title once. */
+.book-cover{height:190px;background:linear-gradient(160deg,var(--pine-mid),var(--pine-deep));color:#F4F7F3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:20px;text-align:center;position:relative;border-bottom:3px solid var(--amber)}
 .book-cover::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:rgba(0,0,0,.28);box-shadow:inset -1px 0 0 rgba(255,255,255,.14)} /* book spine */
-.book-cover::after{content:"SAVVY";position:absolute;top:10px;right:12px;font-family:var(--font-ui);font-size:13px;font-weight:700;letter-spacing:.14em;opacity:.85}
-.book-cover.two{background-color:var(--pine-mid);background-image:linear-gradient(180deg,rgba(14,42,34,.02) 30%,rgba(14,42,34,.78) 100%),var(--img-lake);background-size:cover,cover;background-position:center,center}
+.book-cover .cover-format{font-family:var(--font-display);font-size:46px;font-weight:800;letter-spacing:.08em;line-height:1}
+.book-cover .cover-sub{font-family:var(--font-ui);font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:#C7D2C9}
+.book-cover.two{background:linear-gradient(160deg,#1E5240,#0A1F19)}
 .book-body{padding:18px}.book-body h3{margin:0 0 6px}
 .book-body .btn{margin-top:10px}
 .muted{color:var(--muted);font-size:var(--fs-ui)}
-.notice{background:var(--mist);border:1px solid var(--sage-deep);border-radius:var(--r-md);padding:14px 16px;margin:14px 0}
 .warning{background:var(--danger-soft);border:1px solid var(--danger);border-radius:var(--r-md);padding:14px 16px;margin:14px 0}
 .upload{border:2px dashed var(--sage-deep);border-radius:var(--r-lg);padding:24px;text-align:center;background:var(--mist)}
 input[type=file]{margin:12px 0}
@@ -332,7 +322,6 @@ body.dark :focus-visible{outline-color:var(--focus-ring-dark)}
 body.dark .muted{color:#A9B8AC}
 body.dark .upload{background:#1E3A2E;border-color:#3E7A5E}
 body.dark input[type=text],body.dark input[type=email]{background:#132820;color:#E8EDE7;border-color:#3D5245}
-body.dark .notice{background:#1E2E24;border-color:#5B7A68;color:#E8EDE7}
 body.dark .warning{background:#3A1F1C;border-color:#F97066;color:#FDECEA}
 body.dark footer{border-color:#2C4237}
 body.dark .book-body .btn{color:#fff}
@@ -412,10 +401,10 @@ body.dark .result-list li{border-color:#2C4237}
 .cat-chip:hover{background:var(--ice-soft);border-color:var(--pine)}
 .cat-chip:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
 .cat-chip.active{background:var(--pine);border-color:var(--pine);color:#fff}
-/* ---------- Saved-books library + keep exploring (Book Discovery, 2026-12-02)
+/* ---------- Saved-books library (Book Discovery, 2026-12-02)
    Search / filter / sort controls and per-book rows for the on-page
-   library (#saved-library). Ice band for keep-exploring; each saved-book
-   row is a paper card with one Secondary action. No new motion. */
+   library (#saved-library). Each saved-book row is a paper card
+   with one Secondary action. No new motion. */
 .library-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:16px 0 8px}
 .library-controls label{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
 .library-controls input[type=text]{width:100%;max-width:320px;margin:0}
@@ -429,19 +418,16 @@ body.dark .result-list li{border-color:#2C4237}
 .saved-book-title{font-family:var(--font-display);font-weight:700;font-size:17px;margin:0 0 2px;overflow-wrap:break-word}
 .saved-book .muted{margin:0}
 .saved-actions{margin-top:16px}
-.keep-exploring{background:var(--ice-soft);border:1px solid var(--border);border-radius:var(--r-lg);padding:20px 24px;margin:20px 0 4px}
-.keep-exploring h3{margin:0 0 4px}
-.keep-exploring p{margin:4px 0 12px}
-.keep-exploring .btn-row{margin:0}
 .sample-status{margin:8px 0 0;min-height:1.4em}
 body.dark .library-controls select{background:#132820;color:#E8EDE7;border-color:#3D5245}
-body.dark .saved-book,body.dark .keep-exploring{background:#152A22;border-color:#2C4237}
+body.dark .saved-book{background:#152A22;border-color:#2C4237}
 .featured-grid .book.featured{border:2px solid var(--pine)}
-.why-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:12px 0}
+/* Why premium: exactly four cards in one row on desktop (2×2 below
+   760px, single column below 560px — see the responsive-fit section),
+   so there is never a lone card with empty space beside it. */
+.why-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:12px 0}
 .why-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s5);box-shadow:var(--shadow-sm);animation:fadeUp 350ms var(--ease) backwards;transition:transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
 .why-card h3{margin:0 0 6px}
-.why-card .limit{font-size:14px;color:var(--muted);border-top:1px dashed var(--border);padding-top:8px;margin-top:10px}
-.footer-links a{color:var(--emerald);font-weight:600}
 @media(max-width:600px){
   .format-badges{gap:8px}
   .format-badge{font-size:13px;padding:6px 11px}
@@ -604,10 +590,12 @@ body.dark .saved-book,body.dark .keep-exploring{background:#152A22;border-color:
       on a 360px phone. Now full-width with flexible buttons.
    2. .reader-title — min-width:180px forced the toolbar row
       wider than narrow viewports. Now min-width:0, ellipsises.
-   3. .grid / .steps / .why-grid — minmax(250px/220px,1fr)
-      tracks cannot shrink below 250/220px, so they overflowed
-      the content column at high zoom (effective width < 250px).
-      Now min(250px/220px,100%).
+   3. .grid / .steps — minmax(250px/220px,1fr) tracks cannot shrink
+      below 250/220px, so they overflowed the content column at high
+      zoom (effective width < 250px). Now min(250px/220px,100%).
+      .why-grid is a fixed 4-column grid with minmax(0,1fr) tracks
+      (2 columns below 760px, 1 column below 560px), so its tracks
+      can always shrink to the content column.
    4. input[type=file] — intrinsic ~300px width, wider than the
       upload card content at 360px / high zoom. Now capped.
    5. #chapterSelect (EPUB) — a <select> sizes to its longest
@@ -634,7 +622,7 @@ img{height:auto}
 .mode-switch button{min-width:0}
 .grid{grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr))}
 .steps{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
-.why-grid{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
+.why-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 input[type=file]{max-width:100%}
 .settings-row label{flex-wrap:wrap;max-width:100%;min-width:0}
 .settings-row select,.settings-row input[type=number]{max-width:100%}
@@ -647,6 +635,10 @@ input[type=file]{max-width:100%}
   .hero-actions .btn{white-space:normal;height:auto;min-height:52px;line-height:1.35;padding-top:12px;padding-bottom:12px}
   #uploadBtn{white-space:normal;height:auto;min-height:52px;line-height:1.35}
   .hero-copy{padding:28px 20px}
+  .why-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){
+  .why-grid{grid-template-columns:1fr}
 }
 @media(max-width:480px){
   header{padding:12px 14px}
@@ -796,86 +788,31 @@ input[type=file]{max-width:100%}
 .collection-book-actions{display:flex;gap:8px;align-items:center}
 
 /* ============================================================
-   3D LIBRARY (2026-12-02, child 3) — visiting SAVVY should
-   feel like walking into a real library: wooden shelves
-   receding in perspective, book spines standing in 3D, books
-   you can pull out and open, warm light, depth.
-   CSS 3D transforms / perspective ONLY — no WebGL, no canvas,
-   no heavy libraries. The sibling agent's generated images
-   (images/library-3d/) never arrived, so every cover here is
-   built from the existing nature-v2 photos + the v2 palette
-   (deep pine + warm stone/ivory + amber) — no new files
-   needed. All motion is transform/opacity only (250–350ms,
-   ease-out; the cover-open is 800ms), and the
+   3D LIBRARY (2026-12-02, child 3) — the home-page shelf
+   itself was removed in the 2026-12-02 home renovation (it
+   repeated the sample-book titles a third time and left an
+   orphaned empty slot). What remains here: the scroll reveal
+   for the saved-books library, the small 3D spine on each
+   saved-book row, the wooden plank under each collection, and
+   the book-open moment on reader.html / epub.html. CSS 3D
+   transforms / perspective ONLY — no WebGL, no canvas. All
+   motion is transform/opacity only, and the
    prefers-reduced-motion block at the end of this section
-   flattens every 3D pose and kills every animation, so the
-   site works perfectly with 3D disabled. No fake books: the
-   shelf holds the two real sample files only; the third slot
-   is honestly an empty space for the reader's own upload.
+   flattens every 3D pose and kills every animation.
    ============================================================ */
-.library-wall{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-sm);padding:24px 24px 8px;margin:20px 0;overflow:hidden}
-.library-wall h2{margin:0 0 4px}
-.library-wall .muted{margin:0 0 8px}
-/* The shelf scene: one perspective origin for the whole row, so
-   the outer books recede like a real shelf seen straight on. */
-.shelf-scene{perspective:1200px;perspective-origin:50% 30%;padding:28px 8px 0}
-.shelf-row{display:flex;flex-wrap:wrap;gap:26px;align-items:flex-end;justify-content:center;transform-style:preserve-3d}
-/* A 3D book: front cover (translateZ +depth/2), back, spine on
-   the left edge and a page block on the right edge. Depth 26px. */
-.shelf-book{position:relative;width:158px;height:218px;flex:0 1 auto;transform-style:preserve-3d;transform:rotateY(-16deg);transition:transform 300ms var(--ease)}
-.shelf-book:nth-child(2){transform:rotateY(-4deg)}
-.shelf-book:nth-child(3){transform:rotateY(10deg)}
-.shelf-book-face{position:absolute;inset:0;border-radius:2px 6px 6px 2px}
-.shelf-book-cover{transform:translateZ(13px);background-color:var(--pine);background-image:linear-gradient(180deg,rgba(14,42,34,.05) 30%,rgba(14,42,34,.8) 100%),var(--img-dawn);background-size:cover,cover;background-position:center,center;color:#F4F7F3;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:left;padding:16px;box-shadow:inset 0 0 0 1px rgba(244,247,243,.12)}
-.shelf-book-cover.epub-cover{background-image:linear-gradient(180deg,rgba(14,42,34,.05) 30%,rgba(14,42,34,.8) 100%),var(--img-lake)}
-.shelf-book-cover::after{content:"SAVVY";position:absolute;top:10px;right:12px;font-family:var(--font-ui);font-size:11px;font-weight:700;letter-spacing:.14em;opacity:.85}
-.shelf-book-title{font-family:var(--font-display);font-size:18px;font-weight:700;line-height:1.25;margin:0 0 2px}
-.shelf-book-meta{font-size:13px;color:#D8E2D9;margin:0 0 10px}
-.shelf-book .btn{position:relative;z-index:2}
-.shelf-book-back{transform:rotateY(180deg) translateZ(13px);background:var(--pine-deep)}
-.shelf-book-spine{left:0;top:0;bottom:0;width:26px;border-radius:2px 0 0 2px;background:linear-gradient(90deg,#0A1F19,#16382E 55%,#0A1F19);transform:rotateY(-90deg);transform-origin:left center;box-shadow:inset -2px 0 3px rgba(0,0,0,.35)}
-.shelf-book-pages{right:0;top:2px;bottom:2px;width:26px;background:repeating-linear-gradient(90deg,#FCFBF7 0 2px,#E7E3D9 2px 3px);transform:rotateY(90deg);transform-origin:right center;box-shadow:inset 2px 0 3px rgba(0,0,0,.18)}
-/* Hover / keyboard focus: the book pulls out of the shelf
-   toward the reader — tilt flattens, it lifts and comes
-   forward (translateZ). The whole row stays put; only the
-   one book moves, and only in transform. */
-@media (hover:hover){
-  .shelf-book:hover,.shelf-book:focus-within{transform:rotateY(-5deg) translateZ(30px) translateY(-10px)}
-  .shelf-book:nth-child(2):hover,.shelf-book:nth-child(2):focus-within{transform:rotateY(-2deg) translateZ(30px) translateY(-10px)}
-  .shelf-book:nth-child(3):hover,.shelf-book:nth-child(3):focus-within{transform:rotateY(3deg) translateZ(30px) translateY(-10px)}
-}
-.shelf-book:focus-within{transform:rotateY(-5deg) translateZ(30px) translateY(-10px)}
-/* The empty slot: an honestly empty space — a dashed upright
-   outline, never a fake book. Same 3D pose as its neighbours. */
-.shelf-book-empty{background:transparent;border:2px dashed var(--border-strong);border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:16px;color:var(--muted)}
-.shelf-book-empty strong{font-family:var(--font-display);font-size:16px;color:var(--text)}
-.shelf-book-empty p{font-size:13px;margin:0}
-/* The wooden plank the shelf stands on: layered CSS gradients
-   only (warm wood tones, decorative — never behind text), with
-   a soft floor shadow so the shelf floats over the page. */
-.shelf-plank{height:18px;margin:0 -24px;background:linear-gradient(180deg,#8A5E35 0%,#6B4A2F 35%,#54371F 70%,#3E2A17 100%);border-top:2px solid #A87B4F;box-shadow:0 14px 22px -8px rgba(14,42,34,.35)}
-.shelf-shadow{height:26px;margin:0 -24px;background:radial-gradient(ellipse 55% 100% at 50% 0%,rgba(14,42,34,.16),rgba(14,42,34,0) 70%)}
 /* Shelf reveal on scroll: opacity + 12px rise, once, via
    .in-view from library-3d.js. Without JS the shelves simply
    render in their final state (no .shelf-reveal class). */
 .shelf-reveal{opacity:0;transform:translateY(12px);transition:opacity 500ms var(--ease),transform 500ms var(--ease)}
 .shelf-reveal.in-view{opacity:1;transform:translateY(0)}
-/* The featured sample cards become a real shelf too: the grid
-   gets perspective, each card pulls out on hover, and a wooden
-   plank runs under the whole row. */
-.featured-grid.shelf-3d{perspective:1400px;perspective-origin:50% 20%}
-.featured-grid.shelf-3d .book{transform-style:preserve-3d}
-@media (hover:hover){
-  .featured-grid.shelf-3d .book:hover{transform:translateY(-6px) translateZ(26px) rotateY(-7deg)}
-}
-.featured-grid.shelf-3d .book:focus-within{transform:translateY(-6px) translateZ(26px) rotateY(-7deg)}
-.featured-grid.shelf-3d::after{content:"";grid-column:1/-1;height:16px;margin-top:-8px;background:linear-gradient(180deg,#8A5E35 0%,#6B4A2F 35%,#54371F 70%,#3E2A17 100%);border-top:2px solid #A87B4F;border-radius:2px;box-shadow:0 12px 18px -8px rgba(14,42,34,.3)}
 /* Saved books shown as a real shelf: each saved-book row gets a
    small 3D book spine standing at its left edge (CSS only —
    renderList() in app.js is untouched), and each collection is
-   a shelf with a plank under its books. */
+   a shelf with a plank under its books. The spine is a solid
+   pine gradient, not a photo — the nature-v2 photos appear
+   once each on the home page and are never repeated here. */
 #saved-library .saved-book{position:relative}
-#saved-library .saved-book::before{content:"";flex:0 0 auto;width:36px;height:54px;border-radius:2px 4px 4px 2px;background:linear-gradient(135deg,rgba(14,42,34,.25),rgba(14,42,34,.85)),var(--img-lake);background-size:cover;background-position:center;box-shadow:inset 3px 0 0 rgba(0,0,0,.28),2px 3px 6px rgba(14,42,34,.25);transform:perspective(320px) rotateY(-18deg)}
+#saved-library .saved-book::before{content:"";flex:0 0 auto;width:36px;height:54px;border-radius:2px 4px 4px 2px;background:linear-gradient(135deg,#174C3A,#0E2A22);box-shadow:inset 3px 0 0 rgba(0,0,0,.28),2px 3px 6px rgba(14,42,34,.25);transform:perspective(320px) rotateY(-18deg)}
 #saved-library .saved-book:hover::before{transform:perspective(320px) rotateY(-8deg) translateZ(6px)}
 #saved-library .saved-book::before{transition:transform 250ms var(--ease)}
 .collection{position:relative}
@@ -897,33 +834,21 @@ input[type=file]{max-width:100%}
 .book-open-format{font-size:13px;font-weight:600;color:#D8E2D9}
 .book-open-cover.opening{animation:bookCoverOpen 800ms var(--ease) forwards}
 @keyframes bookCoverOpen{from{transform:rotateY(0)}to{transform:rotateY(-155deg)}}
-/* Dark theme: shelves stay warm wood + pine (a library at night);
-   the empty slot and plank keep their borders readable. */
-body.dark .library-wall{background:#152A22;border-color:#2C4237}
-body.dark .shelf-book-empty{border-color:#3D5245;color:#A9B8AC}
-body.dark .shelf-book-empty strong{color:#E8EDE7}
-body.dark .featured-grid.shelf-3d::after,body.dark .shelf-plank,body.dark .collection::after{box-shadow:0 12px 18px -8px rgba(0,0,0,.5)}
+/* Dark theme: collection planks keep their shadow readable. */
+body.dark .collection::after{box-shadow:0 12px 18px -8px rgba(0,0,0,.5)}
 /* 3D OFF under prefers-reduced-motion (hard requirement): every
    3D pose flattens, every animation/transition dies, the
    book-open overlay never appears at all (library-3d.js also
    skips it), and the shelf reveal renders in its final state. */
 @media (prefers-reduced-motion:reduce){
-  .shelf-book,.shelf-book:nth-child(2),.shelf-book:nth-child(3),.shelf-book:hover,.shelf-book:focus-within,.featured-grid.shelf-3d .book,.featured-grid.shelf-3d .book:hover,.featured-grid.shelf-3d .book:focus-within,#saved-library .saved-book::before{transform:none!important;transition:none!important;animation:none!important}
+  #saved-library .saved-book::before{transform:none!important;transition:none!important;animation:none!important}
   .book-open{display:none!important}
   .shelf-reveal{opacity:1!important;transform:none!important;transition:none!important}
 }
-/* Small screens: smaller books, tighter gaps, still no overflow
-   — the row wraps, the plank spans the card, nothing scrolls
-   sideways at 360px or at 200% zoom. */
+/* Small screens: the book-open overlay shrinks; nothing else here
+   needs a breakpoint — the saved-book rows already wrap, with no
+   sideways scroll at 360px or at 200% zoom. */
 @media (max-width:560px){
-  .library-wall{padding:20px 16px 8px}
-  .shelf-scene{padding-top:20px}
-  .shelf-row{gap:14px}
-  .shelf-book{width:108px;height:152px}
-  .shelf-book-title{font-size:14px}
-  .shelf-book-meta{font-size:12px;margin-bottom:6px}
-  .shelf-book .btn{padding:0 10px;font-size:13px;min-height:36px;height:36px}
-  .shelf-plank,.shelf-shadow{margin:0 -16px}
   .book-open-3d{width:170px;height:232px}
 }
 
@@ -957,54 +882,6 @@ body.dark .featured-grid.shelf-3d::after,body.dark .shelf-plank,body.dark .colle
 .reader-shell.is-fullscreen .flip-stage { height: calc(100vh - 190px); min-height: 420px; max-width: 1200px; }
 .reader-shell.is-fullscreen .epub-viewer { height: calc(100vh - 150px); min-height: 480px; }
 .reader-shell.is-fullscreen .epub-viewer-wrap { max-width: 1200px; }
-
-/* ============================================================
-   SLIM READER TOOLBAR (2026-12-02, renovation) — one sticky
-   bar: page nav + mode switch + Contents + Bookmark + Aa
-   Settings + Fullscreen. Font, theme, line height, margins,
-   zoom, presets, go-to, search, bookmarks list, sound and
-   share live in the Aa Settings popover, with the SAME element
-   ids, so reader.js / epub.js wiring is untouched. The
-   duplicate Theme button is gone — themeSelect in the popover
-   is the one theme control. Book title + progress sit below
-   the bar as one slim line each, so the book is the first
-   thing on screen. Motion: transform/opacity only; off under
-   prefers-reduced-motion. Contrast: popover text uses the
-   same AA body/muted colours as the rest of the site.
-   ============================================================ */
-.reader-toolbar{padding:8px 10px}
-.slim-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.slim-bar .page-nav{display:flex;gap:8px;align-items:center;flex:0 0 auto}
-#pageInfo{font-size:var(--fs-ui);font-weight:700;color:var(--text);white-space:nowrap;text-align:center;min-width:96px}
-.slim-bar .mode-switch{flex:0 1 auto}
-.reader-bookline{display:flex;gap:10px;align-items:center;margin:10px 2px 2px}
-.reader-bookline .reader-title{margin:0;font-size:1.05rem;flex:1;min-width:0}
-.settings-popover{position:absolute;top:calc(100% + 8px);right:10px;z-index:60;width:min(360px,calc(100vw - 24px));max-height:min(72vh,600px);overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);padding:6px 16px 16px;text-align:left;animation:settingsPopIn 150ms var(--ease)}
-@keyframes settingsPopIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
-.settings-popover h3{font-size:13px;font-family:var(--font-ui);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
-.settings-popover h3:first-child{margin-top:10px}
-.settings-popover .settings-group{border-top:1px solid var(--border);padding-top:2px}
-.settings-popover .settings-group:first-child{border-top:0}
-.settings-popover label{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:var(--fs-ui);font-weight:600;color:var(--text);margin:8px 0;min-width:0}
-.settings-popover select,.settings-popover input[type=number]{padding:6px 8px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--surface);color:var(--text);font-family:var(--font-ui);max-width:100%}
-.settings-popover input[type=range]{width:120px;max-width:100%;accent-color:var(--emerald)}
-.settings-popover #fontSizeVal,.settings-popover #lineHeightVal,.settings-popover #marginVal{font-size:var(--fs-ui);font-weight:700;color:var(--text)}
-.settings-popover .btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
-.settings-popover #chapterSelect{max-width:100%}
-body.dark .settings-popover{background:#152A22;color:#E8EDE7;border-color:#3D5245}
-body.dark .settings-popover h3{color:#A9B8AC}
-body.dark .settings-popover select,body.dark .settings-popover input[type=number]{background:#132820;color:#E8EDE7;border-color:#3D5245}
-@media (prefers-reduced-motion:reduce){
-  .settings-popover{animation:none}
-}
-@media (max-width:760px){
-  /* Slim bar on phones: page nav + actions on row one, the mode
-     switch takes its own full-width row — two rows at most, and
-     the book is visible right below. */
-  .slim-bar .mode-switch{width:100%}
-  .slim-bar .mode-switch button{flex:1 1 0}
-  #pageInfo{min-width:0}
-}
 
 /* ============================================================
    EPUB READING-AREA RENOVATION (2026-12-02, agent 3) —
@@ -1065,4 +942,52 @@ body.dark .epub-empty{background:#152A22;border-color:#2C4237}
 }
 @media (prefers-reduced-motion:reduce){
   .epub-empty{animation:none}
+}
+
+/* ============================================================
+   SLIM READER TOOLBAR (2026-12-02, renovation) — one sticky
+   bar: page nav + mode switch + Contents + Bookmark + Aa
+   Settings + Fullscreen. Font, theme, line height, margins,
+   zoom, presets, go-to, search, bookmarks list, sound and
+   share live in the Aa Settings popover, with the SAME element
+   ids, so reader.js / epub.js wiring is untouched. The
+   duplicate Theme button is gone — themeSelect in the popover
+   is the one theme control. Book title + progress sit below
+   the bar as one slim line each, so the book is the first
+   thing on screen. Motion: transform/opacity only; off under
+   prefers-reduced-motion. Contrast: popover text uses the
+   same AA body/muted colours as the rest of the site.
+   ============================================================ */
+.reader-toolbar{padding:8px 10px}
+.slim-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.slim-bar .page-nav{display:flex;gap:8px;align-items:center;flex:0 0 auto}
+#pageInfo{font-size:var(--fs-ui);font-weight:700;color:var(--text);white-space:nowrap;text-align:center;min-width:96px}
+.slim-bar .mode-switch{flex:0 1 auto}
+.reader-bookline{display:flex;gap:10px;align-items:center;margin:10px 2px 2px}
+.reader-bookline .reader-title{margin:0;font-size:1.05rem;flex:1;min-width:0}
+.settings-popover{position:absolute;top:calc(100% + 8px);right:10px;z-index:60;width:min(360px,calc(100vw - 24px));max-height:min(72vh,600px);overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);padding:6px 16px 16px;text-align:left;animation:settingsPopIn 150ms var(--ease)}
+@keyframes settingsPopIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+.settings-popover h3{font-size:13px;font-family:var(--font-ui);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+.settings-popover h3:first-child{margin-top:10px}
+.settings-popover .settings-group{border-top:1px solid var(--border);padding-top:2px}
+.settings-popover .settings-group:first-child{border-top:0}
+.settings-popover label{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:var(--fs-ui);font-weight:600;color:var(--text);margin:8px 0;min-width:0}
+.settings-popover select,.settings-popover input[type=number]{padding:6px 8px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--surface);color:var(--text);font-family:var(--font-ui);max-width:100%}
+.settings-popover input[type=range]{width:120px;max-width:100%;accent-color:var(--emerald)}
+.settings-popover #fontSizeVal,.settings-popover #lineHeightVal,.settings-popover #marginVal{font-size:var(--fs-ui);font-weight:700;color:var(--text)}
+.settings-popover .btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.settings-popover #chapterSelect{max-width:100%}
+body.dark .settings-popover{background:#152A22;color:#E8EDE7;border-color:#3D5245}
+body.dark .settings-popover h3{color:#A9B8AC}
+body.dark .settings-popover select,body.dark .settings-popover input[type=number]{background:#132820;color:#E8EDE7;border-color:#3D5245}
+@media (prefers-reduced-motion:reduce){
+  .settings-popover{animation:none}
+}
+@media (max-width:760px){
+  /* Slim bar on phones: page nav + actions on row one, the mode
+     switch takes its own full-width row — two rows at most, and
+     the book is visible right below. */
+  .slim-bar .mode-switch{width:100%}
+  .slim-bar .mode-switch button{flex:1 1 0}
+  #pageInfo{min-width:0}
 }
