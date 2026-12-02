@@ -289,7 +289,10 @@ async function renderOriginal(n) {
   var page = await pdfDoc.getPage(n);
   var base = page.getViewport({ scale: 1 });
   var wrap = $('pageWrap');
-  var availW = Math.min(wrap.clientWidth || 820, 820);
+  // In fullscreen the stage is the whole screen: let the page grow past
+  // the normal 820px cap so it actually fills the screen.
+  var cap = S.isFullscreen() ? 1200 : 820;
+  var availW = Math.min(wrap.clientWidth || cap, cap);
   if (fitMode === 'width') scale = availW / base.width;
   else if (fitMode === 'height') scale = (window.innerHeight * 0.82) / base.height;
   scale = Math.max(0.5, Math.min(scale, 3));
@@ -353,7 +356,8 @@ function markThumb(n) {
 async function pageSnapshot(n) {
   if (flipCanvases[n]) return flipCanvases[n];
   var page = await pdfDoc.getPage(n);
-  var vp = page.getViewport({ scale: 1.1 });
+  // Bigger snapshot in fullscreen so the turning leaf fills the screen.
+  var vp = page.getViewport({ scale: S.isFullscreen() ? 1.7 : 1.1 });
   var c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
   await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
   var cctx = c.getContext('2d');
@@ -477,6 +481,8 @@ function setMode(m, silent) {
   });
   var strip = $('thumbStripWrap'); if (strip) strip.hidden = (m !== 'original');
   applyPrefs();
+  revealToolbar();
+  if (m === 'flipbook') ensureToolbarVisible();
   if (!pdfDoc) return;
   if (!silent) goTo(pageNum);
 }
@@ -513,11 +519,59 @@ function doSearch(q) {
 
 // ---- toolbar auto-hide ------------------------------------------------------
 var idleTimer = null;
-function armAutoHide() {
+// revealToolbar() is also called on mode change and on entering
+// fullscreen: the toolbar must never be unreachable when the reader
+// needs it. In Flipbook mode it never auto-hides at all — the flipbook
+// has no scrollable text to immerse in, and the toolbar holds the
+// Fullscreen button.
+function revealToolbar() {
   var bar = $('readerToolbar'); if (!bar) return;
-  function show() { bar.classList.remove('auto-hidden'); clearTimeout(idleTimer); idleTimer = setTimeout(function () { if (pdfDoc && !document.querySelector('.reader-panel:not([hidden])')) bar.classList.add('auto-hidden'); }, 4000); }
-  ['mousemove', 'touchstart', 'keydown'].forEach(function (ev) { document.addEventListener(ev, show, { passive: true }); });
-  show();
+  bar.classList.remove('auto-hidden');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(function () { if (pdfDoc && mode !== 'flipbook' && !document.querySelector('.reader-panel:not([hidden])')) bar.classList.add('auto-hidden'); }, 4000);
+}
+function ensureToolbarVisible() {
+  var bar = $('readerToolbar'); if (!bar) return;
+  revealToolbar();
+  var r = bar.getBoundingClientRect();
+  if (r.bottom < 0) bar.scrollIntoView({ block: 'start' });
+}
+function armAutoHide() {
+  ['mousemove', 'touchstart', 'keydown'].forEach(function (ev) { document.addEventListener(ev, revealToolbar, { passive: true }); });
+  revealToolbar();
+}
+
+// ---- fullscreen (fixed 2026-12-02) ------------------------------------------
+// The whole .reader-shell (toolbar + stage) goes fullscreen, so the
+// Exit Fullscreen button stays reachable. Failures are shown as a plain
+// message instead of failing silently, and the current mode re-renders
+// to fill the screen once the fullscreen layout settles. Escape exits
+// natively (the browser consumes it); the keydown handler below is only
+// a fallback for embedded contexts that deliver the key.
+function refitForFullscreen() {
+  if (!pdfDoc) return;
+  if (mode === 'original') renderOriginal(pageNum);
+  else if (mode === 'flipbook') { flipCanvases = {}; showFlipbook(); }
+  // Smart mode reflows on its own; its height is grown by CSS (.is-fullscreen).
+}
+function onFullscreenChange() {
+  var fs = S.isFullscreen();
+  var shell = $('readerShell'); if (shell) shell.classList.toggle('is-fullscreen', fs);
+  var btn = $('fullscreenBtn');
+  if (btn) { btn.textContent = fs ? 'Exit Fullscreen' : 'Fullscreen'; btn.setAttribute('aria-pressed', fs ? 'true' : 'false'); }
+  if (fs) revealToolbar();
+  // Let the fullscreen layout settle, then re-render at the new size.
+  setTimeout(refitForFullscreen, 80);
+}
+function toggleFullscreen() {
+  var shell = $('readerShell') || $('readerStage');
+  if (!shell) return;
+  if (S.isFullscreen()) { S.exitFullscreenDoc().catch(function () {}); return; }
+  S.requestFullscreenEl(shell).catch(function () {
+    var msg = 'Fullscreen is blocked in this tab — open the reader directly in your browser and try again, or press F11 for a full-screen window.';
+    status(msg);
+    S.toast('Fullscreen is blocked in this tab. Open the reader directly in your browser, or press F11.');
+  });
 }
 
 // ---- wiring ----------------------------------------------------------------
@@ -552,7 +606,8 @@ document.addEventListener('DOMContentLoaded', function () {
   $('zoomOut').onclick = async function () { if (mode === 'original' && pdfDoc) { fitMode = 'custom'; scale = Math.max(scale - 0.2, 0.5); await renderOriginal(pageNum); } else if (mode === 'smart') { prefs.fontSize = Math.max(prefs.fontSize - 2, 14); applyPrefs(); } };
   var fitW = $('fitWidthBtn'); if (fitW) fitW.onclick = async function () { fitMode = 'width'; if (pdfDoc) await renderOriginal(pageNum); };
   var fitH = $('fitHeightBtn'); if (fitH) fitH.onclick = async function () { fitMode = 'height'; if (pdfDoc) await renderOriginal(pageNum); };
-  var fsBtn = $('fullscreenBtn'); if (fsBtn) fsBtn.onclick = function () { var st = $('readerStage'); if (document.fullscreenElement) document.exitFullscreen(); else if (st) st.requestFullscreen && st.requestFullscreen(); };
+  var fsBtn = $('fullscreenBtn'); if (fsBtn) { fsBtn.onclick = toggleFullscreen; fsBtn.setAttribute('aria-pressed', 'false'); }
+  ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(function (ev) { document.addEventListener(ev, onFullscreenChange); });
   // Comfort presets — one tap sets font / line height / margins /
   // paragraph spacing together, then saves the choice.
   document.querySelectorAll('[data-preset]').forEach(function (b) {
@@ -653,7 +708,7 @@ document.addEventListener('DOMContentLoaded', function () {
     else if (e.key === 'ArrowLeft') { e.preventDefault(); mode === 'flipbook' ? flipTo(flipTarget(-1), -1) : goTo(pageNum - 1); }
     else if (e.key === 'f' || e.key === 'F') setMode(mode === 'flipbook' ? 'original' : 'flipbook');
     else if (e.key === 'b' || e.key === 'B') { var b = $('bookmarkBtn'); if (b) b.click(); }
-    else if (e.key === 'Escape') { closePanels(); if (document.fullscreenElement) document.exitFullscreen(); }
+    else if (e.key === 'Escape') { closePanels(); if (S.isFullscreen()) S.exitFullscreenDoc().catch(function () {}); }
   });
   armAutoHide();
   renderSideLists();
