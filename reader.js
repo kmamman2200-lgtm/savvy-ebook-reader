@@ -2,12 +2,15 @@
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 let pdfDoc=null, pageNum=1, scale=1.2, currentBookId='sample', currentBookName='Sample book';
 const canvas=document.getElementById('pdfCanvas'), ctx=canvas.getContext('2d');
-function watermark(){const n=localStorage.getItem('savvyReaderName')||'',e=localStorage.getItem('savvyReaderEmail')||'';document.getElementById('watermarkText').textContent=[n,e].filter(Boolean).join(' • ')||'SAVVY Publications';}
+function watermark(){const n=localStorage.getItem('savvyReaderName')||'',e=localStorage.getItem('savvyReaderEmail')||'';const text=[n,e].filter(Boolean).join(' • ')||'SAVVY Publications';document.getElementById('watermarkText').textContent=text;
+  // Fill the tiled DOM watermark layer so the name repeats across the page.
+  const tiles=document.getElementById('watermarkTiles'); if(tiles){tiles.innerHTML=Array(12).fill('<span>'+text.replace(/</g,'&lt;')+'</span>').join('');}}
+// Draw a tiled watermark onto the canvas itself (part of the page image).
+function drawCanvasWatermark(vp){const text=document.getElementById('watermarkText').textContent;ctx.save();ctx.font='bold 18px sans-serif';ctx.fillStyle='rgba(0,0,0,0.10)';ctx.textAlign='center';const stepX=260,stepY=170;for(let y=stepY/2;y<vp.height;y+=stepY){for(let x=stepX/2;x<vp.width;x+=stepX){ctx.save();ctx.translate(x,y);ctx.rotate(-0.5);ctx.fillText(text,0,0);ctx.restore();}}ctx.restore();}
 function savePage(){try{localStorage.setItem('savvyLastPage:'+currentBookId, String(pageNum));}catch(e){}}
 function loadPageNum(){return parseInt(localStorage.getItem('savvyLastPage:'+currentBookId)||'1',10)||1;}
 async function renderPage(n){const page=await pdfDoc.getPage(n);const vp=page.getViewport({scale});canvas.height=vp.height;canvas.width=vp.width;await page.render({canvasContext:ctx,viewport:vp}).promise;
-  // Draw watermark text onto the canvas too, so it is part of the page image.
-  ctx.save();ctx.translate(vp.width/2,vp.height/2);ctx.rotate(-0.5);ctx.font='bold 22px sans-serif';ctx.fillStyle='rgba(0,0,0,0.08)';ctx.textAlign='center';ctx.fillText(document.getElementById('watermarkText').textContent,0,0);ctx.restore();
+  drawCanvasWatermark(vp);
   document.getElementById('pageInfo').textContent=`Page ${n} of ${pdfDoc.numPages}`;document.getElementById('readerStatus').textContent=`Reading: ${currentBookName} — your place is saved automatically.`;savePage();}
 async function loadPdf(data,name,id){currentBookName=name;currentBookId=id;document.getElementById('bookTitle').textContent=name;pdfDoc=await pdfjsLib.getDocument({data}).promise;pageNum=Math.min(loadPageNum(),pdfDoc.numPages);await renderPage(pageNum);}
 async function loadSavedBook(id){const db=await new Promise((res,rej)=>{const r=indexedDB.open('savvy-reader',1);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});const book=await new Promise((res,rej)=>{const r=db.transaction('books','readonly').objectStore('books').get(id);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});if(book) await loadPdf(book.data,book.name,book.id);}
