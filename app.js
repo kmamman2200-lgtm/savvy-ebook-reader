@@ -70,10 +70,19 @@ function healStoredFormat(b){
 function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE,{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 async function saveBook(file){
   const buf=await file.arrayBuffer();const format=detectFormat(file);
+  // AUDIT FIX 6: dedup is by CONTENT, not just name+size. A re-upload
+  // of the same name+size used to return the old stored bytes, so an
+  // edited file opened stale forever. The content hash tells them
+  // apart: identical bytes re-use the id (progress/bookmarks stay
+  // attached); different bytes replace the stored record under the
+  // SAME id (version bumped, savedAt refreshed) so the reader opens
+  // the new file. Records saved before hashes existed have no hash,
+  // so their first re-upload always replaces (self-healing).
+  const hash=(window.SavvyReader && SavvyReader.contentHash) ? await SavvyReader.contentHash(buf).catch(function(){ return null; }) : null;
   // C1: one canonical id per file. Re-use the saved id when the same file
-  // (same name + size) was already saved, so progress, bookmarks and
-  // highlights stay attached to one book instead of splitting across
-  // uploads — and return the id so the reader can open it directly.
+  // was already saved, so progress, bookmarks and highlights stay
+  // attached to one book instead of splitting across uploads — and
+  // return the id so the reader can open it directly.
   const existing=(await listBooks()).find(function(b){return b.name===file.name && b.size===file.size;});
   // Dedup must never resurrect a stale WRONG format: if the record
   // saved earlier says 'epub' but this file is really a PDF (or vice
@@ -81,19 +90,46 @@ async function saveBook(file){
   // otherwise the home page keeps linking a PDF to epub.html forever.
   if(existing){
     var realFormat=trueFormat({ name: file.name, format: format, data: buf });
-    if(existing.format!==realFormat){
-      try{
-        const db0=await openDB();
-        await new Promise(function(res,rej){const tx=db0.transaction(STORE,'readwrite');tx.objectStore(STORE).put(Object.assign({}, existing, { format: realFormat }));tx.oncomplete=function(){res();};tx.onerror=function(){rej(tx.error);};});
-      }catch(e){}
+    if(hash && existing.hash===hash && existing.format===realFormat){
+      return {id:existing.id, format:realFormat};
     }
-    return {id:existing.id, format:realFormat};
+    // New content (or first hash for an old record, or a wrong stored
+    // format): replace the stored bytes under the same id.
+    try{
+      const db0=await openDB();
+      await new Promise(function(res,rej){const tx=db0.transaction(STORE,'readwrite');tx.objectStore(STORE).put(Object.assign({}, existing, { format: realFormat, data: buf, hash: hash, version: (existing.version||1)+1, savedAt: new Date().toISOString() }));tx.oncomplete=function(){res();};tx.onerror=function(){rej(tx.error);};});
+    }catch(e){}
+    return {id:existing.id, format:realFormat, replaced:true};
   }
   const id='book-'+Date.now();
   const db=await openDB();
-  return new Promise((res,rej)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put({id:id,name:file.name,format:format,size:file.size,data:buf,savedAt:new Date().toISOString()});tx.oncomplete=()=>res({id:id,format:format});tx.onerror=()=>rej(tx.error);});
+  return new Promise((res,rej)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put({id:id,name:file.name,format:format,size:file.size,data:buf,hash:hash,version:1,savedAt:new Date().toISOString()});tx.oncomplete=()=>res({id:id,format:format});tx.onerror=()=>rej(tx.error);});
 }
 async function listBooks(){const db=await openDB();return new Promise((res,rej)=>{const r=db.transaction(STORE,'readonly').objectStore(STORE).getAll();r.onsuccess=()=>res(r.result||[]);r.onerror=()=>rej(r.error);});}
+// Per-book delete (audit fix #5): remove ONE saved book — its IndexedDB
+// record plus every piece of per-book state (saved place, bookmarks,
+// highlights, notes, legacy last-page) and its memberships in
+// collections (the shelf itself stays). The device-wide reading-days
+// streak is NOT per-book, so it is untouched; deleting a book never
+// invents or erases other books' days. The caller confirms first.
+async function deleteSavedBook(id, name){
+  const db=await openDB();
+  await new Promise(function(res,rej){const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).delete(id);tx.oncomplete=function(){res();};tx.onerror=function(){rej(tx.error);};});
+  ['progress','bookmarks','highlights','notes'].forEach(function(kind){
+    try{ localStorage.removeItem('savvyReader:'+kind+':'+id); }catch(e){}
+    // State saved under the old throwaway id ('local-<filename>') for
+    // the same file goes too, or it would orphan under the old key.
+    if(name){ try{ localStorage.removeItem('savvyReader:'+kind+':local-'+name); }catch(e){} }
+  });
+  try{ localStorage.removeItem('savvyLastPage:'+id); }catch(e){}
+  if(name){ try{ localStorage.removeItem('savvyLastPage:local-'+name); }catch(e){} }
+  if(window.SavvyReader){
+    SavvyReader.loadCollections().forEach(function(c){
+      if(c.books.some(function(x){ return x.bookId===id; })) SavvyReader.removeBookFromCollection(c.id, id);
+    });
+  }
+  return true;
+}
 function readerLink(b){return (trueFormat(b)==='epub'?'epub.html':'reader.html')+'?book='+encodeURIComponent(b.id);}
 // A stalled fetch or save must never leave a sample button disabled
 // forever: withTimeout turns a never-settling step into a plain error,
@@ -253,7 +289,8 @@ async function renderList(){
       var action = p.started ? 'Continue reading →' : 'Read →';
       return '<article class="saved-book"><div class="saved-book-main"><p class="saved-book-title">' + escapeHtml(b.name) + '</p>'
         + '<p class="muted">' + escapeHtml(meta) + '</p></div>'
-        + '<p class="btn-row"><a class="btn btn-secondary btn-sm" href="' + readerLink(b) + '">' + action + '</a></p>'
+        + '<p class="btn-row"><a class="btn btn-secondary btn-sm" href="' + readerLink(b) + '">' + action + '</a>'
+        + ' <button class="btn btn-danger btn-sm" type="button" data-delete-book="' + escapeHtml(b.id) + '" data-book-name="' + escapeHtml(b.name) + '" aria-label="Delete ' + escapeHtml(b.name) + ' from this browser">Delete</button></p>'
         + '<p>' + collectionSelectHtml(b) + '</p></article>';
     }).join('');
   } catch (e) {
@@ -327,6 +364,22 @@ document.addEventListener('DOMContentLoaded',()=>{
     renderCollections(); renderList();
   });
   var savedListEl=document.getElementById('savedList');
+  if(savedListEl) savedListEl.addEventListener('click',async function(e){
+    var btn=e.target.closest?e.target.closest('[data-delete-book]'):null;
+    if(!btn) return;
+    var id=btn.getAttribute('data-delete-book');
+    var name=btn.getAttribute('data-book-name')||'this book';
+    if(!confirm('Delete "'+name+'" from this browser? Its saved place, bookmarks, highlights and notes go with it.')) return;
+    btn.disabled=true;
+    try{
+      await deleteSavedBook(id, name);
+      renderList(); renderContinue(); renderStreak(); renderCollections();
+      if(window.SavvyReader&&SavvyReader.toast) SavvyReader.toast('Deleted "'+name+'" from this browser.','success');
+    }catch(err){
+      btn.disabled=false;
+      if(window.SavvyReader&&SavvyReader.toast) SavvyReader.toast('Could not delete that book. Please try again.');
+    }
+  });
   if(savedListEl) savedListEl.addEventListener('change',function(e){
     var sel=e.target;
     if(!sel || !sel.classList || !sel.classList.contains('collection-select')) return;
