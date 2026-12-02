@@ -15,6 +15,22 @@ var textCache = {};      // page number -> extracted text
 var thumbDone = {};
 var flipBusy = false, flipCanvases = {}; // page -> offscreen canvas snapshot
 var searchTimer = null;
+// Immersion — this session only, real counts: page resumed on, pages
+// turned since then, minutes actually spent reading (the clock only
+// advances while the tab is visible).
+var sessionStartPage = null, sessionTurned = 0, sessionVisibleMs = 0, lastSeenPage = null;
+setInterval(function () { if (!document.hidden && pdfDoc) sessionVisibleMs += 30000; }, 30000);
+function updateSessionUI() {
+  var el = $('sessionLabel'); if (!el || !pdfDoc || sessionStartPage === null) return;
+  var mins = Math.floor(sessionVisibleMs / 60000);
+  el.textContent = 'This session: started on page ' + sessionStartPage + ' • ' +
+    sessionTurned + (sessionTurned === 1 ? ' page' : ' pages') + ' turned • ' +
+    mins + (mins === 1 ? ' minute' : ' minutes') + ' reading';
+}
+function notePageSeen(n) {
+  if (lastSeenPage === null) { lastSeenPage = n; return; }
+  if (n !== lastSeenPage) { sessionTurned++; lastSeenPage = n; }
+}
 
 function $(id) { return document.getElementById(id); }
 function status(msg) { var el = $('readerStatus'); if (el) el.textContent = msg; }
@@ -41,6 +57,10 @@ function applyPrefs() {
     b.classList.toggle('active', b.dataset.modeBtn === mode);
     b.setAttribute('aria-pressed', b.dataset.modeBtn === mode ? 'true' : 'false');
   });
+  var activePreset = S.presetFor ? S.presetFor(prefs) : null;
+  document.querySelectorAll('[data-preset]').forEach(function (b) {
+    b.setAttribute('aria-pressed', b.dataset.preset === activePreset ? 'true' : 'false');
+  });
   S.savePrefs(prefs);
 }
 function applyThemeToStage() {
@@ -60,8 +80,11 @@ function updateProgressUI() {
   var pct = Math.round(pageNum / pdfDoc.numPages * 100);
   var bar = $('progressBar'); if (bar) bar.style.width = pct + '%';
   var wrap = $('progressWrap'); if (wrap) wrap.setAttribute('aria-valuenow', String(pct));
-  var lbl = $('progressLabel'); if (lbl) lbl.textContent = pct + '% • Page ' + pageNum + ' of ' + pdfDoc.numPages + ' • ' + (pdfDoc.numPages - pageNum) + ' left';
+  var lbl = $('progressLabel');
+  if (lbl) lbl.textContent = S.progressLabel ? S.progressLabel(pct, pageNum, pdfDoc.numPages) : pct + '% • Page ' + pageNum + ' of ' + pdfDoc.numPages;
   var info = $('pageInfo'); if (info) info.textContent = 'Page ' + pageNum + ' of ' + pdfDoc.numPages;
+  notePageSeen(pageNum);
+  updateSessionUI();
 }
 function renderSideLists() {
   var bm = S.loadList(currentBookId, 'bookmarks');
@@ -90,6 +113,7 @@ async function loadPdf(data, name, id) {
   pdfDoc = await pdfjsLib.getDocument({ data: data }).promise;
   var saved = S.loadProgress(id);
   pageNum = saved && saved.page ? Math.min(saved.page, pdfDoc.numPages) : Math.min(S.legacyPage(id), pdfDoc.numPages);
+  sessionStartPage = pageNum; sessionTurned = 0; sessionVisibleMs = 0; lastSeenPage = pageNum;
   try { outline = await pdfDoc.getOutline() || []; } catch (e) { outline = []; }
   renderTOC(); renderSideLists(); buildThumbs();
   setMode(saved && saved.mode ? saved.mode : mode, true);
@@ -529,6 +553,17 @@ document.addEventListener('DOMContentLoaded', function () {
   var fitW = $('fitWidthBtn'); if (fitW) fitW.onclick = async function () { fitMode = 'width'; if (pdfDoc) await renderOriginal(pageNum); };
   var fitH = $('fitHeightBtn'); if (fitH) fitH.onclick = async function () { fitMode = 'height'; if (pdfDoc) await renderOriginal(pageNum); };
   var fsBtn = $('fullscreenBtn'); if (fsBtn) fsBtn.onclick = function () { var st = $('readerStage'); if (document.fullscreenElement) document.exitFullscreen(); else if (st) st.requestFullscreen && st.requestFullscreen(); };
+  // Comfort presets — one tap sets font / line height / margins /
+  // paragraph spacing together, then saves the choice.
+  document.querySelectorAll('[data-preset]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var pr = S.READING_PRESETS && S.READING_PRESETS[b.dataset.preset];
+      if (!pr) return;
+      prefs.fontSize = pr.fontSize; prefs.lineHeight = pr.lineHeight;
+      prefs.margins = pr.margins; prefs.paraSpacing = pr.paraSpacing;
+      applyPrefs(); applyThemeToStage();
+    });
+  });
   // Theme / font settings
   $('themeBtn').onclick = function () {
     var order = ['light', 'sepia', 'dark', 'paper'];
@@ -591,6 +626,22 @@ document.addEventListener('DOMContentLoaded', function () {
       if (touchX === null) return;
       var dx = e.changedTouches[0].clientX - touchX; touchX = null;
       if (Math.abs(dx) > 40) flipTo(flipTarget(dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+    }, { passive: true });
+  }
+  // Single-page (Original Page) swipe — mobile gesture (2026-12-02):
+  // a horizontal swipe on the page turns it, mirroring the flipbook
+  // swipe above. Vertical scrolling is untouched (touch-action:pan-y
+  // on .page-wrap in styles.css); only a mostly-horizontal swipe over
+  // 40px turns a page, and only outside flipbook mode. The smart view
+  // is reflowable text, so it scrolls normally and needs no swipe.
+  var pageWrap = $('pageWrap');
+  if (pageWrap) {
+    var swipeX = null;
+    pageWrap.addEventListener('touchstart', function (e) { swipeX = e.changedTouches[0].clientX; }, { passive: true });
+    pageWrap.addEventListener('touchend', function (e) {
+      if (swipeX === null || mode === 'flipbook') return;
+      var dx = e.changedTouches[0].clientX - swipeX; swipeX = null;
+      if (Math.abs(dx) > 40) goTo(pageNum + (dx < 0 ? 1 : -1));
     }, { passive: true });
   }
   // Keyboard
