@@ -4,6 +4,19 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="SAVVY Publications PDF reader — Smart Reading, Original Page and Flipbook modes, offline, with bookmarks, highlights, search and watermark protection.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SAVVY Publications">
+<meta property="og:title" content="PDF Reader — SAVVY Publications">
+<meta property="og:description" content="Read PDF books in the SAVVY reader — Smart Reading, Original Page or Flipbook, offline, with bookmarks and highlights. Free, no account needed.">
+<meta property="og:url" content="https://kmamman2200-lgtm.github.io/savvy-ebook-reader/reader.html">
+<meta property="og:image" content="https://kmamman2200-lgtm.github.io/savvy-ebook-reader/images/og/og-reader.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SAVVY Reader — Your library travels with you, over a still mountain lake at dawn">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PDF Reader — SAVVY Publications">
+<meta name="twitter:description" content="Read PDF books in the SAVVY reader — Smart Reading, Original Page or Flipbook, offline, with bookmarks and highlights. Free, no account needed.">
+<meta name="twitter:image" content="https://kmamman2200-lgtm.github.io/savvy-ebook-reader/images/og/og-reader.jpg">
 <meta name="theme-color" content="#0E2A22">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,18 +26,19 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to main content</a>
 <header>
   <div class="logo">SAVVY <span>Publications</span> — Reader<small>Premium Ebook Reader</small></div>
   <nav><a href="index.html">Home</a> <a href="reader.html" aria-current="page">Reader</a> <a href="epub.html">EPUB</a></nav>
 </header>
-<main class="container reader-page">
+<main class="container reader-page" id="main">
   <section class="reader-band" aria-label="PDF reader">
     <div class="reader-band-copy">
       <h1>PDF Reader</h1>
       <p>Smart Reading, Original Page or Flipbook — your place is saved automatically.</p>
     </div>
     <figure class="reader-band-photo">
-      <img src="images/nature-v2/warm-reading-nature.jpg" alt="Person reading under a tree by a lake at golden hour, seen from behind" width="1124" height="750">
+      <img src="images/nature-v2/warm-reading-nature.jpg" alt="Person reading under a tree by a lake at golden hour, seen from behind" width="2048" height="1152" decoding="async">
     </figure>
   </section>
 
@@ -54,6 +68,7 @@
       <button class="btn btn-secondary btn-sm" id="themeBtn" type="button" aria-label="Cycle reading theme">Theme</button>
       <button class="btn btn-primary btn-sm" id="bookmarkBtn" type="button">Bookmark this page</button>
       <button class="btn btn-secondary btn-sm" id="fullscreenBtn" type="button">Fullscreen</button>
+      <button class="btn btn-secondary btn-sm" type="button" data-share="book">Share</button>
     </div>
     <div class="toolbar-row toolbar settings-row">
       <span class="preset-row" role="group" aria-label="Reading comfort preset">
@@ -95,6 +110,7 @@
     <h3>Notes</h3>
     <p><input type="text" id="noteInput" placeholder="Write a short note for this page…"> <button class="btn btn-secondary btn-sm" id="addNoteBtn" type="button">Add note</button></p>
     <ul id="noteList" class="result-list"><li class="muted">No notes yet.</li></ul>
+    <p><button class="btn btn-ghost btn-sm" type="button" data-share-moment>Share my latest note</button> <span class="muted">Shares your own words only — never book text.</span></p>
   </section>
 
   <p id="readerStatus" class="muted" style="text-align:center">Choose a PDF to start reading. Your last page is saved automatically and you will resume there next time.</p>
@@ -137,6 +153,7 @@
 <script src="anti-screenshot.js"></script>
 <script src="reader-shared.js"></script>
 <script src="reader.js"></script>
+<script src="share.js"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
 <nav class="mobile-nav" aria-label="Quick navigation">
   <a href="index.html"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5 10.5V20h14v-9.5"/></svg><span>Home</span></a>
