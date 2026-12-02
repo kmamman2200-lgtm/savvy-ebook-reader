@@ -113,7 +113,12 @@ nav a[aria-current="page"]::after{transform:scaleX(1)}
 .hero .eyebrow{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#D8E4D9;background:rgba(216,228,217,.12);border:1px solid rgba(216,228,217,.45);border-radius:999px;padding:6px 14px;margin-bottom:14px}
 .hero h1{margin:0 0 8px;font-size:var(--fs-display);color:#F4F7F3;text-wrap:balance}
 .hero p{margin:8px 0;color:#C7D2C9;max-width:560px;font-size:1.125rem;line-height:1.65}
-.hero .hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
+/* Hero sample call: ONE button — "Open the sample". The status line
+   under it reports the sample loading; it keeps its height so the
+   hero never jumps. */
+.hero-sample{margin-top:20px}
+.hero-sample .sample-status{min-height:1.4em;margin:10px 0 0}
+.hero-bangla{font-family:var(--font-display);font-size:1.35rem;color:#F4F7F3}
 .hero .hero-note{margin-top:16px;font-size:var(--fs-ui);color:var(--sage-mist)}
 /* HERO EXPERIENCE (2026-12-02): staggered entrance — eyebrow, headline,
    copy, format badges, actions, note, scroll cue, one at a time (80ms
@@ -134,16 +139,16 @@ nav a[aria-current="page"]::after{transform:scaleX(1)}
 .hero-scroll-cue{display:inline-flex;align-items:center;gap:6px;margin-top:14px;font-size:14px;font-weight:600;color:var(--sage-mist);text-decoration:none;width:fit-content}
 .hero-scroll-cue:hover{color:#F4F7F3;text-decoration:underline}
 .hero-scroll-cue svg{width:16px;height:16px;flex:none}
-/* Photo side: real reader on a hillside. Slow drift (transform only)
-   + a soft mist layer floating across the bottom. */
-.hero-photo{position:relative;margin:0;overflow:hidden;min-height:280px;animation:fadeIn 500ms var(--ease) both}
-/* Opacity-only entrance: the photo panel's transform is owned by the
-   gentle scroll parallax in app.js, so no transform animation here. */
-.hero-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 38%;display:block;animation:heroDrift 28s ease-in-out infinite alternate;will-change:transform}
-.hero-photo figcaption{position:absolute;left:12px;bottom:12px;z-index:2;background:rgba(10,31,25,.82);color:#F4F7F3;font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid rgba(244,247,243,.25)}
-.hero-mist{position:absolute;left:-10%;right:-10%;bottom:-6%;height:42%;z-index:1;pointer-events:none;background:radial-gradient(ellipse 60% 100% at 30% 100%,rgba(247,244,236,.55),rgba(247,244,236,0) 70%),radial-gradient(ellipse 55% 100% at 75% 100%,rgba(247,244,236,.4),rgba(247,244,236,0) 70%);animation:mistDrift 16s ease-in-out infinite alternate;will-change:transform,opacity}
+/* Book side: one real cover, life-size, slightly tilted, soft shadow,
+   standing on the green. The cover is the same design as the first
+   page of the sample book itself, so opening it feels continuous.
+   Transform only; the tilt straightens a touch on hover. */
+.hero-book{position:relative;margin:0;display:flex;align-items:center;justify-content:center;padding:40px 28px;min-height:280px}
+.hero-book .book-cover{width:min(300px,74vw);height:auto;aspect-ratio:5/7;transform:rotate(2.5deg);box-shadow:0 32px 64px -16px rgba(0,0,0,.55),0 8px 20px rgba(0,0,0,.30);transition:transform 300ms var(--ease)}
+.hero-book .book-cover:hover{transform:rotate(0deg) translateY(-4px)}
+.hero-book .book-cover .cover-title{font-size:44px}
+.hero-book .book-cover .cover-sub{font-size:17px}
 @keyframes heroDrift{from{transform:scale(1.08) translateY(-6px)}to{transform:scale(1) translateY(0)}}
-@keyframes mistDrift{from{transform:translateX(-3%);opacity:.75}to{transform:translateX(3%);opacity:1}}
 /* ---------- Nature strip — the three v2 photos, quiet captions ---------- */
 .nature-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin:8px 0 4px}
 .nature-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow-sm);animation:fadeUp 350ms var(--ease) backwards;transition:transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
@@ -252,16 +257,26 @@ nav a[aria-current="page"]::after{transform:scaleX(1)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
 .book{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow-sm);transition:transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease);animation:fadeUp 350ms var(--ease) backwards}
 .book:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
-/* Sample-book covers are typographic (solid pine, no photo): the five
-   nature-v2 photos each appear exactly once on this page, as <img>
-   elements (hero, nature strip, reading moment) — never repeated as
-   cover backgrounds. The format word is the cover art; the card
-   heading below carries the book title once. */
-.book-cover{height:190px;background:linear-gradient(160deg,var(--pine-mid),var(--pine-deep));color:#F4F7F3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:20px;text-align:center;position:relative;border-bottom:3px solid var(--amber)}
-.book-cover::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:rgba(0,0,0,.28);box-shadow:inset -1px 0 0 rgba(255,255,255,.14)} /* book spine */
-.book-cover .cover-format{font-family:var(--font-display);font-size:46px;font-weight:800;letter-spacing:.08em;line-height:1}
-.book-cover .cover-sub{font-family:var(--font-ui);font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:#C7D2C9}
-.book-cover.two{background:linear-gradient(160deg,#1E5240,#0A1F19)}
+/* The book cover — one component, used life-size in the hero and at
+   card size on the shelf. It is the same design as the first page of
+   the sample book itself (cream, pine serif title, gold frame, leaf
+   sprig), so the hero cover, the shelf covers and the opened book
+   all feel like one book. The pine edition is the same book as an
+   EPUB. "Sample excerpt" is labelled once, small, on the cover only.
+   The cover art is the title itself — no photo is ever repeated as
+   a cover background. */
+.book-cover{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;height:220px;padding:26px 20px;text-align:center;background-color:var(--ivory);background-image:url("images/leaf-pattern.svg");background-size:220px 220px;background-position:center 115%;color:var(--pine);border-radius:2px 8px 8px 2px;box-shadow:0 14px 28px -10px rgba(14,42,34,.45);overflow:hidden}
+.book-cover::before{content:"";position:absolute;left:0;top:0;bottom:0;width:9px;background:linear-gradient(90deg,rgba(14,42,34,.30),rgba(14,42,34,.08))} /* spine */
+.book-cover::after{content:"";position:absolute;top:10px;right:10px;bottom:10px;left:19px;border:1px solid rgba(138,106,36,.5);border-radius:2px 6px 6px 2px;pointer-events:none} /* gold frame */
+.book-cover .cover-label{font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--amber-dark)}
+.book-cover .cover-title{font-family:var(--font-display);font-size:30px;font-weight:800;line-height:1.08}
+.book-cover .cover-sub{font-family:var(--font-display);font-size:15px;color:var(--body)}
+.book-cover .cover-foot{font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.book-cover--pine{background-color:var(--pine);background-image:linear-gradient(160deg,rgba(23,76,58,.92),rgba(14,42,34,.96)),url("images/leaf-pattern.svg");color:#F4F7F3}
+.book-cover--pine .cover-label{color:#E9C46A}
+.book-cover--pine .cover-sub{color:#C7D2C9}
+.book-cover--pine .cover-foot{color:#A9C6B2}
+.book-cover--pine::after{border-color:rgba(233,196,106,.55)}
 .book-body{padding:18px}.book-body h3{margin:0 0 6px}
 .book-body .btn{margin-top:10px}
 .muted{color:var(--muted);font-size:var(--fs-ui)}
@@ -327,8 +342,7 @@ body.dark footer{border-color:#2C4237}
 body.dark .book-body .btn{color:#fff}
 body.dark .btn-secondary{color:#E8EDE7}
 body.dark .btn-primary-on-dark,body.dark .btn.gold{color:#0E2A22}
-body.dark .step,body.dark .why-card,body.dark .cat-chip{background:#152A22;border-color:#2C4237;color:#E8EDE7}
-body.dark .cat-chip.active{background:#3E7A5E;border-color:#3E7A5E}
+body.dark .step,body.dark .why-card{background:#152A22;border-color:#2C4237;color:#E8EDE7}
 body.dark .format-badge.small{background:#1E3A2E;color:#E8EDE7;border-color:#2C4237}
 body.dark .format-badge.small.free{background:#1D3325;border-color:#276B3F;color:#6FCF97}
 body.dark a{color:#7FB89B}
@@ -362,7 +376,7 @@ body.dark .result-list li{border-color:#2C4237}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   html{scroll-behavior:auto}
-  .hero-photo img,.reader-band-photo img,.reading-moment-photo img,.hero-mist{animation:none!important}
+  .reader-band-photo img,.reading-moment-photo img{animation:none!important}
 }
 
 /* ---------- Responsive ---------- */
@@ -370,9 +384,8 @@ body.dark .result-list li{border-color:#2C4237}
   .hero{grid-template-columns:1fr;min-height:0}
   .hero-copy{padding:32px 24px}
   .hero h1{font-size:28px}
-  .hero-photo{min-height:220px;order:2}
-  .hero-actions{flex-direction:column;align-items:stretch;width:100%}
-  .hero-actions .btn{width:100%}
+  .hero-book{order:2;padding:8px 24px 32px}
+  .hero-sample .btn{width:100%}
   .nature-strip{grid-template-columns:1fr}
   .reading-moment{grid-template-columns:1fr}
   .reading-moment-copy{padding:24px 20px}
@@ -383,24 +396,17 @@ body.dark .result-list li{border-color:#2C4237}
   #uploadBtn,#clearBtn{width:100%}
   nav a{margin-left:10px;font-size:14px}
   .container{padding:14px}
-  .book-cover{height:160px}
+  .book-cover{height:210px}
 }
 /* ---------- Part 2 — Home page redesign (all formats) ---------- */
-.format-badges{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 4px}
 .format-badge{display:inline-block;background:rgba(244,247,243,.14);border:1px solid rgba(244,247,243,.45);color:#F4F7F3;font-weight:600;font-size:14px;padding:7px 14px;border-radius:999px}
 .format-badge.small{background:var(--emerald-soft);border-color:var(--border);color:var(--emerald);margin:0 6px 6px 0}
-.format-badge.small.free{background:var(--ok-soft);border-color:#A7D9B4;color:var(--ok)}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:12px 0 8px}
 .step{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s5);box-shadow:var(--shadow-sm);animation:fadeUp 350ms var(--ease) backwards;transition:transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
 .step:nth-child(2){animation-delay:.07s}
 .step:nth-child(3){animation-delay:.14s}
 .step-num{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--emerald);color:#fff;font-family:var(--font-display);font-size:20px;font-weight:800;margin-bottom:10px}
 .step h3{margin:0 0 6px}
-.cat-row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 6px}
-.cat-chip{display:inline-flex;align-items:center;justify-content:center;min-height:40px;height:40px;padding:0 18px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface);font-weight:600;cursor:pointer;font-family:var(--font-ui);font-size:15px;line-height:1;color:var(--pine);transition:background var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease)}
-.cat-chip:hover{background:var(--ice-soft);border-color:var(--pine)}
-.cat-chip:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
-.cat-chip.active{background:var(--pine);border-color:var(--pine);color:#fff}
 /* ---------- Saved-books library (Book Discovery, 2026-12-02)
    Search / filter / sort controls and per-book rows for the on-page
    library (#saved-library). Each saved-book row is a paper card
@@ -422,6 +428,10 @@ body.dark .result-list li{border-color:#2C4237}
 body.dark .library-controls select{background:#132820;color:#E8EDE7;border-color:#3D5245}
 body.dark .saved-book{background:#152A22;border-color:#2C4237}
 .featured-grid .book.featured{border:2px solid var(--pine)}
+/* The shelf plank: one wooden plank under the two sample books, so
+   the pair reads as a shelf, not a grid. */
+.shelf-plank{height:16px;margin:4px 0 0;background:linear-gradient(180deg,#8A5E35 0%,#6B4A2F 35%,#54371F 70%,#3E2A17 100%);border-top:2px solid #A87B4F;border-radius:2px;box-shadow:0 12px 18px -8px rgba(14,42,34,.3)}
+body.dark .shelf-plank{box-shadow:0 12px 18px -8px rgba(0,0,0,.5)}
 /* Why premium: exactly four cards in one row on desktop (2×2 below
    760px, single column below 560px — see the responsive-fit section),
    so there is never a lone card with empty space beside it. */
@@ -429,7 +439,6 @@ body.dark .saved-book{background:#152A22;border-color:#2C4237}
 .why-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s5);box-shadow:var(--shadow-sm);animation:fadeUp 350ms var(--ease) backwards;transition:transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
 .why-card h3{margin:0 0 6px}
 @media(max-width:600px){
-  .format-badges{gap:8px}
   .format-badge{font-size:13px;padding:6px 11px}
 }
 @media print{body *{display:none!important}}
@@ -632,7 +641,7 @@ input[type=file]{max-width:100%}
 @media(max-width:760px){
   .mode-switch{width:100%}
   .mode-switch button{flex:1 1 0;padding:0 8px;font-size:14px}
-  .hero-actions .btn{white-space:normal;height:auto;min-height:52px;line-height:1.35;padding-top:12px;padding-bottom:12px}
+  .hero-sample .btn{white-space:normal;height:auto;min-height:52px;line-height:1.35;padding-top:12px;padding-bottom:12px}
   #uploadBtn{white-space:normal;height:auto;min-height:52px;line-height:1.35}
   .hero-copy{padding:28px 20px}
   .why-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -990,4 +999,138 @@ body.dark .settings-popover select,body.dark .settings-popover input[type=number
   .slim-bar .mode-switch{width:100%}
   .slim-bar .mode-switch button{flex:1 1 0}
   #pageInfo{min-width:0}
+}
+
+/* ============================================================
+   REIMAGINATION (2026-12-02) — "a page with a whisper of
+   chrome", loaded PDF reader + flipbook as a physical book.
+   - ONE slim bar: back, title, Aa, bookmark, fullscreen.
+     Everything else lives inside "Aa". The mode switch is
+     three small words, not three big buttons.
+   - Progress is a single gold hairline + quiet "1 of 3".
+   - Smart Reading shows ONE page at a time.
+   - Themes: cream Light / warm Paper / true sepia / deep
+     green-black Night. Book serif 18px, 1.7 line height.
+   - Chrome fades after a few seconds of reading (all modes,
+     see the JS idle timer) and returns on tap / mouse / key.
+   - Flipbook: slow weighty turn, visible spine, paper shadow,
+     slight curl; page 1 alone on the right, the blank left page
+     carries the title + SAVVY imprint.
+   - Empty reader: NO toolbar at all — one cover-shaped card
+     floating on the dimmed header photo.
+   - One-tap bookmark leaves a small gold ribbon in the margin.
+   Motion: transform/opacity only; off under
+   prefers-reduced-motion (global kill-switch above).
+   The Fullscreen button (#fullscreenBtn) and its .is-fullscreen
+   sizing are untouched. Contrast: amber-dark #8A6A24 on ivory
+   4.58:1, muted #4C5850 6.78:1 — AA.
+   ============================================================ */
+
+/* --- The whisper bar: back, title, bookmark, Aa, fullscreen --- */
+.slim-bar{gap:6px}
+.toolbar-back{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;color:var(--pine);font-size:22px;font-weight:700;line-height:1;text-decoration:none}
+.toolbar-back:hover{background:var(--ice-soft);text-decoration:none}
+.toolbar-back:focus-visible{outline:3px solid var(--focus-ring);outline-offset:1px}
+.slim-bar .reader-title{flex:1 1 auto;min-width:0;margin:0;font-size:1.05rem;font-weight:700;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toolbar-icon-btn{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--pine);cursor:pointer}
+.toolbar-icon-btn:hover{background:var(--ice-soft)}
+.toolbar-icon-btn:focus-visible{outline:3px solid var(--focus-ring);outline-offset:1px}
+.toolbar-icon-btn[aria-pressed="true"]{color:var(--amber-dark)}
+.toolbar-icon-btn[aria-pressed="true"] svg{fill:var(--amber)}
+.slim-bar .btn{flex:0 0 auto}
+body.dark .toolbar-back,body.dark .toolbar-icon-btn{color:#E8EDE7}
+body.dark .toolbar-back:hover,body.dark .toolbar-icon-btn:hover{background:#1E3A2E}
+body.dark .toolbar-icon-btn[aria-pressed="true"]{color:#E9C46A}
+
+/* --- Mode switch as three small words (inside "Aa") --- */
+.mode-words{display:flex;gap:20px;justify-content:flex-start;flex-wrap:wrap}
+.mode-words button{border:0;background:transparent;color:var(--muted);font-family:var(--font-ui);font-size:15px;font-weight:600;padding:4px 2px 6px;cursor:pointer;border-bottom:2px solid transparent;line-height:1.3}
+.mode-words button:hover{color:var(--text)}
+.mode-words button.active{color:var(--pine);border-bottom-color:var(--amber)}
+.mode-words button:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px;border-radius:2px}
+body.dark .mode-words button{color:#A9B8AC}
+body.dark .mode-words button:hover{color:#E8EDE7}
+body.dark .mode-words button.active{color:#E8EDE7;border-bottom-color:#E9C46A}
+
+/* --- Quiet progress: one gold hairline + "1 of 3" --- */
+.progress-wrap{height:2px;background:#E3DDCF;border-radius:999px}
+.progress-wrap::before{display:none}
+.progress-bar{background:var(--amber);transition:width 400ms var(--ease)}
+.progress-label{margin:6px 0 0;text-align:center;font-size:14px;font-weight:600;color:var(--muted);letter-spacing:.04em}
+body.dark .progress-wrap{background:#2C4237}
+body.dark .progress-bar{background:#E9C46A}
+
+/* --- Reading themes: cream Light / warm Paper / true sepia /
+   deep green-black Night. Book serif 18px, 1.7 as default
+   (prefs in reader-shared.js). --- */
+.reader-stage[data-theme="light"] .smart-view{background:#FCFBF7;color:#1B2320}
+.reader-stage[data-theme="paper"]{background:#E8E2D4}
+.reader-stage[data-theme="paper"] .smart-view{background:#F7F4EC;color:#202522}
+.reader-stage[data-theme="sepia"] .smart-view{background:#F5EEDD;color:#433422}
+.reader-stage[data-theme="dark"] .smart-view{background:#14201B;color:#EDEBE2;border-color:#2C4237}
+.reader-stage[data-theme="dark"] .smart-view .smart-head{color:#EDEBE2}
+.smart-view{font-size:18px;line-height:1.7}
+
+/* --- One-tap bookmark: a small gold ribbon in the margin --- */
+.bookmark-mark{position:absolute;top:0;right:32px;width:24px;height:32px;background:var(--amber);clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);z-index:5;pointer-events:none}
+body.dark .bookmark-mark{background:#E9C46A}
+
+/* --- Flipbook as a physical book: slow weighty turn, spine,
+   paper shadow, slight curl --- */
+.flip-leaf.anim-forward{animation:flipForward .95s cubic-bezier(.25,.7,.25,1) forwards}
+.flip-leaf.anim-back{animation:flipBack .95s cubic-bezier(.25,.7,.25,1) forwards}
+.flip-spine{width:18px;background:linear-gradient(90deg,rgba(0,0,0,0) 0%,rgba(0,0,0,.08) 30%,rgba(0,0,0,.34) 50%,rgba(0,0,0,.08) 70%,rgba(0,0,0,0) 100%)}
+.flip-page{border-radius:2px}
+.flip-leaf-face{border-radius:2px}
+.flip-leaf-front::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(0,0,0,0) 52%,rgba(0,0,0,.07) 78%,rgba(0,0,0,.15) 100%);pointer-events:none}
+/* The blank left page of the cover spread: title + SAVVY imprint. */
+.flip-cover-inside{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;height:100%;padding:28px;text-align:center;background:#FBF8F1}
+.flip-cover-title{font-family:var(--font-display);font-size:21px;font-weight:700;line-height:1.3;color:var(--pine);margin:0}
+.flip-cover-imprint{font-size:12px;font-weight:700;letter-spacing:.28em;color:var(--amber-dark);margin:0}
+.flip-cover-imprint::before{content:"";display:block;width:36px;height:2px;background:var(--amber);margin:0 auto 10px;border-radius:2px}
+
+/* --- Empty reader: "a book waiting". No toolbar, no progress,
+   no reading views — one cover-shaped card floating on the
+   dimmed header photo, which becomes the full background. --- */
+.reader-page.no-book .reader-band{display:none}
+.reader-page.no-book #readerToolbar{display:none!important}
+.reader-page.no-book .progress-wrap,.reader-page.no-book .progress-label,
+.reader-page.no-book #readerStatus,.reader-page.no-book .reader-panel{display:none!important}
+.reader-page.no-book #view-smart,.reader-page.no-book #view-original,
+.reader-page.no-book #view-flipbook,.reader-page.no-book #thumbStripWrap{display:none!important}
+.reader-page.no-book .reader-stage{border:0;border-radius:var(--r-lg);padding:56px 20px;min-height:560px;display:flex;align-items:center;justify-content:center}
+.reader-page[data-reader="pdf"].no-book .reader-stage{background-image:linear-gradient(rgba(10,31,25,.62),rgba(10,31,25,.55)),url("images/nature-v2/warm-reading-nature.jpg");background-size:cover;background-position:center}
+.reader-page[data-reader="epub"].no-book .reader-stage{background-image:linear-gradient(rgba(10,31,25,.62),rgba(10,31,25,.55)),url("images/nature-v2/mountain-lake-dawn.jpg");background-size:cover;background-position:center}
+.pdf-empty{max-width:420px;width:100%;margin:0 auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);padding:36px 28px 28px;text-align:center;animation:fadeUp 350ms var(--ease) both}
+.pdf-empty h2{margin:20px 0 6px}
+.pdf-empty p{margin:8px auto;max-width:52ch}
+.pdf-empty .btn{margin-top:8px}
+.empty-cover{position:relative;width:180px;height:252px;margin:0 auto;background:linear-gradient(160deg,var(--pine-mid),var(--pine-deep));color:#F4F7F3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;border-radius:2px 8px 8px 2px;border-bottom:3px solid var(--amber);box-shadow:var(--shadow-lg)}
+.empty-cover::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:rgba(0,0,0,.28);box-shadow:inset -1px 0 0 rgba(255,255,255,.14)}
+.empty-cover-title{font-family:var(--font-display);font-size:21px;font-weight:700;line-height:1.3}
+.empty-cover-sub{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#C7D2C9}
+.empty-drop{background:none;border:0;color:var(--emerald);font-family:var(--font-ui);font-size:15px;font-weight:600;text-decoration:underline;cursor:pointer;padding:6px 8px;border-radius:8px}
+.empty-drop:hover{background:var(--ice-soft)}
+.empty-drop:focus-visible{outline:3px solid var(--focus-ring);outline-offset:1px}
+.pdf-empty.drag-over,.epub-empty.drag-over{outline:3px dashed var(--amber);outline-offset:6px}
+/* EPUB empty state, same shape as the PDF one. */
+.epub-empty{max-width:420px}
+.epub-empty .btn{margin-top:8px}
+.epub-empty-art{width:180px;height:252px}
+.epub-empty-art-title{font-size:21px}
+body.dark .pdf-empty{background:#152A22;border-color:#2C4237}
+body.dark .empty-drop{color:#7FB89B}
+body.dark .empty-drop:hover{background:#1E3A2E}
+@media (prefers-reduced-motion:reduce){
+  .pdf-empty{animation:none}
+  .flip-leaf.anim-forward,.flip-leaf.anim-back{animation:none!important}
+}
+@media (max-width:560px){
+  .reader-page.no-book .reader-stage{padding:36px 14px;min-height:520px}
+  .pdf-empty{padding:28px 20px 24px}
+  .empty-cover{width:150px;height:210px}
+  .empty-cover-title{font-size:18px}
+  .slim-bar{gap:4px}
+  .slim-bar .reader-title{font-size:15px}
+  .slim-bar .btn-sm{padding:0 10px}
 }
