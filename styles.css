@@ -930,28 +930,14 @@ body.dark .collection::after{box-shadow:0 12px 18px -8px rgba(0,0,0,.5)}
 }
 /* 3 — Smart Reading: narrow, book-like text column. */
 .reader-stage.mode-smart .epub-viewer-wrap{max-width:700px}
-/* 4 — designed empty state. */
-.epub-empty{max-width:640px;margin:0 auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-sm);padding:36px 28px 28px;text-align:center;animation:fadeUp 350ms var(--ease) both}
-.epub-empty-art{position:relative;width:150px;height:210px;margin:0 auto 8px;background-color:var(--pine);background-image:linear-gradient(180deg,rgba(14,42,34,.05) 30%,rgba(14,42,34,.8) 100%),var(--img-lake);background-size:cover,cover;background-position:center,center;border-radius:2px 8px 8px 2px;box-shadow:var(--shadow-lg);display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:left;padding:16px;color:#F4F7F3}
-.epub-empty-art::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:rgba(0,0,0,.28);box-shadow:inset -1px 0 0 rgba(255,255,255,.14)}
-.epub-empty-art-title{font-family:var(--font-display);font-size:18px;font-weight:700;line-height:1.25}
-.epub-empty-art-sub{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#D8E2D9;margin-top:4px}
-.epub-empty-ornament{color:var(--amber-dark);font-size:20px;margin:8px 0 0}
-.epub-empty h3{margin:8px 0 6px}
-.epub-empty p{margin:8px auto;max-width:52ch}
-.epub-empty-actions{justify-content:center;margin:20px 0 8px}
-.epub-empty .muted{margin:12px 0 0}
+/* 4 — designed empty state. The card itself now shares the PDF
+   reader's rules (.pdf-empty/.epub-empty, .empty-cover) in the
+   REIMAGINATION section below; what remains here is only the EPUB
+   visibility wiring: the viewer + flipbook overlay stay hidden
+   until a book opens, and the card hides once it has. */
 .reader-stage:not(.has-book) #epubViewerWrap{display:none}
 .reader-stage:not(.has-book) #view-flipbook{display:none!important}
 .reader-stage.has-book #epubEmpty{display:none}
-body.dark .epub-empty{background:#152A22;border-color:#2C4237}
-@media(max-width:560px){
-  .epub-empty{padding:28px 20px 24px}
-  .epub-empty-art{width:126px;height:176px}
-}
-@media (prefers-reduced-motion:reduce){
-  .epub-empty{animation:none}
-}
 
 /* ============================================================
    SLIM READER TOOLBAR (2026-12-02, renovation) — one sticky
@@ -1095,16 +1081,18 @@ body.dark .bookmark-mark{background:#E9C46A}
 .reader-page.no-book .reader-band{display:none}
 .reader-page.no-book #readerToolbar{display:none!important}
 .reader-page.no-book .progress-wrap,.reader-page.no-book .progress-label,
-.reader-page.no-book #readerStatus,.reader-page.no-book .reader-panel{display:none!important}
+.reader-page.no-book #readerStatus,.reader-page.no-book #epubStatus,
+.reader-page.no-book .reader-panel,.reader-page.no-book .reader-help,
+.reader-page.no-book .reader-info{display:none!important}
 .reader-page.no-book #view-smart,.reader-page.no-book #view-original,
 .reader-page.no-book #view-flipbook,.reader-page.no-book #thumbStripWrap{display:none!important}
 .reader-page.no-book .reader-stage{border:0;border-radius:var(--r-lg);padding:56px 20px;min-height:560px;display:flex;align-items:center;justify-content:center}
 .reader-page[data-reader="pdf"].no-book .reader-stage{background-image:linear-gradient(rgba(10,31,25,.62),rgba(10,31,25,.55)),url("images/nature-v2/warm-reading-nature.jpg");background-size:cover;background-position:center}
 .reader-page[data-reader="epub"].no-book .reader-stage{background-image:linear-gradient(rgba(10,31,25,.62),rgba(10,31,25,.55)),url("images/nature-v2/mountain-lake-dawn.jpg");background-size:cover;background-position:center}
-.pdf-empty{max-width:420px;width:100%;margin:0 auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);padding:36px 28px 28px;text-align:center;animation:fadeUp 350ms var(--ease) both}
-.pdf-empty h2{margin:20px 0 6px}
-.pdf-empty p{margin:8px auto;max-width:52ch}
-.pdf-empty .btn{margin-top:8px}
+.pdf-empty,.epub-empty{max-width:420px;width:100%;margin:0 auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);padding:36px 28px 28px;text-align:center;animation:fadeUp 350ms var(--ease) both}
+.pdf-empty h2,.epub-empty h2{margin:20px 0 6px}
+.pdf-empty p,.epub-empty p{margin:8px auto;max-width:52ch}
+.pdf-empty .btn,.epub-empty .btn{margin-top:8px}
 .empty-cover{position:relative;width:180px;height:252px;margin:0 auto;background:linear-gradient(160deg,var(--pine-mid),var(--pine-deep));color:#F4F7F3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;border-radius:2px 8px 8px 2px;border-bottom:3px solid var(--amber);box-shadow:var(--shadow-lg)}
 .empty-cover::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:rgba(0,0,0,.28);box-shadow:inset -1px 0 0 rgba(255,255,255,.14)}
 .empty-cover-title{font-family:var(--font-display);font-size:21px;font-weight:700;line-height:1.3}
@@ -1113,21 +1101,16 @@ body.dark .bookmark-mark{background:#E9C46A}
 .empty-drop:hover{background:var(--ice-soft)}
 .empty-drop:focus-visible{outline:3px solid var(--focus-ring);outline-offset:1px}
 .pdf-empty.drag-over,.epub-empty.drag-over{outline:3px dashed var(--amber);outline-offset:6px}
-/* EPUB empty state, same shape as the PDF one. */
-.epub-empty{max-width:420px}
-.epub-empty .btn{margin-top:8px}
-.epub-empty-art{width:180px;height:252px}
-.epub-empty-art-title{font-size:21px}
-body.dark .pdf-empty{background:#152A22;border-color:#2C4237}
+body.dark .pdf-empty,body.dark .epub-empty{background:#152A22;border-color:#2C4237}
 body.dark .empty-drop{color:#7FB89B}
 body.dark .empty-drop:hover{background:#1E3A2E}
 @media (prefers-reduced-motion:reduce){
-  .pdf-empty{animation:none}
+  .pdf-empty,.epub-empty{animation:none}
   .flip-leaf.anim-forward,.flip-leaf.anim-back{animation:none!important}
 }
 @media (max-width:560px){
   .reader-page.no-book .reader-stage{padding:36px 14px;min-height:520px}
-  .pdf-empty{padding:28px 20px 24px}
+  .pdf-empty,.epub-empty{padding:28px 20px 24px}
   .empty-cover{width:150px;height:210px}
   .empty-cover-title{font-size:18px}
   .slim-bar{gap:4px}
