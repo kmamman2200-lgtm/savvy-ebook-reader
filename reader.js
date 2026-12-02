@@ -10,7 +10,7 @@
 if (typeof pdfjsLib !== 'undefined') pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
 var S = window.SavvyReader;
 var prefs = S.loadPrefs();
-var pdfDoc = null, pageNum = 1, scale = 1.2, fitMode = 'width';
+var pdfDoc = null, pageNum = 1, scale = 1.2, fitMode = 'page';
 // FIX AGENT G (2026-12-02): one zoom state per mode, driven by pinch,
 // double-tap, the Aa Zoom buttons, Ctrl/Cmd + +/−/0 and Ctrl+wheel
 // alike — Smart reflows the font size, Original multiplies the fit
@@ -152,6 +152,12 @@ function updateProgressUI() {
   // PREMIUM PAGE MOVEMENT — PDF: the floating pill + scrubber + go-to
   // always show the true page, so the reader never has to guess.
   var pill = $('floatPagePill'); if (pill) pill.textContent = pageNum + ' / ' + pdfDoc.numPages;
+  // FIT-PAGE (2026-12-03): the fullscreen page pill (see styles.css
+  // .fs-page-pill) — in fullscreen the toolbar and the floating bar
+  // both fade on idle, leaving no page number, no zoom control and no
+  // Exit button on screen. This pill never fades, so the reader
+  // always knows where they are. Same text as the floating pill.
+  var fsp = $('fsPagePill'); if (fsp) fsp.textContent = pageNum + ' / ' + pdfDoc.numPages;
   var scrub = $('pageScrub');
   if (scrub && !scrubbing) { scrub.max = String(pdfDoc.numPages); scrub.value = String(pageNum); }
   var fg = $('floatGoPage'); if (fg) fg.max = String(pdfDoc.numPages);
@@ -424,13 +430,33 @@ async function renderOriginal(n) {
   // the normal 820px cap so it actually fills the screen.
   var cap = S.isFullscreen() ? 1200 : 820;
   var availW = Math.min(wrap.clientWidth || cap, cap);
+  // FIT-PAGE (2026-12-03): the old default was fit-WIDTH, so a tall
+  // portrait page rendered ~1160px tall on a ~782px viewport and only
+  // ~45-55% of it was visible at 100% zoom (confirmed in the user's
+  // own fullscreen tab: page 4 of 32, bottom cut off mid-line, footer
+  // unreachable without drag-to-pan). The default is now fit-PAGE:
+  // scale = min(width-fit, height-fit), where the height is the real
+  // measured space from S.fitSpace() — toolbar + shell/stage chrome
+  // above, floating bar below — never the old 0.82 fudge. At 100%
+  // (zoomFactor 1) the whole page is on screen, window or fullscreen.
+  // 'width' and 'height' stay as explicit choices from the Aa menu.
+  var fit = S.fitSpace ? S.fitSpace() : null;
+  var availH = fit ? fit.availH : Math.round(window.innerHeight * 0.82);
   if (fitMode === 'width') scale = availW / base.width;
-  else if (fitMode === 'height') scale = (window.innerHeight * 0.82) / base.height;
+  else if (fitMode === 'height') scale = availH / base.height;
+  else scale = Math.min(availW / base.width, availH / base.height);
   // FIX AGENT G: the reader zoom multiplies the fit scale (zoomFactor
   // 1 = fit). The old Zoom buttons overwrote `scale` directly and set
   // fitMode='custom', so pinch, buttons and Fit could never agree on
   // one state; now they all drive zoomFactor (see zoomStep).
-  scale = Math.max(0.5, Math.min(scale * zoomFactor, 3));
+  // FIT-PAGE floor (2026-12-03): the old 0.5 floor forced a fit-page
+  // render BIGGER than the fit on short screens (a 600px-tall page in
+  // a 320px-high space), breaking the fit it was meant to guard. The
+  // floor is now min(0.5, fit scale) — never above the fit itself —
+  // so 100% always fits, and Zoom + / pinch still enlarge from there
+  // (the wrap/document scrolls, so zoomed text can be panned to).
+  var floor = Math.min(0.5, scale);
+  scale = Math.max(floor, Math.min(scale * zoomFactor, 3));
   // A pinch preview transform (live CSS scale) is cleared before the
   // crisp re-render; the wrap scrolls while zoomed, so zoomed text
   // can always be panned into view (see .page-wrap.zoomed).
@@ -668,7 +694,7 @@ function zoomReset() {
   if (!pdfDoc) return;
   zoomFactor = 1; flipZoom = 1; flipPanX = 0; flipPanY = 0;
   if (mode === 'smart') { prefs.fontSize = 18; applyPrefs(); }
-  else if (mode === 'original') { fitMode = 'width'; renderOriginal(pageNum).catch(function () {}); }
+  else if (mode === 'original') { fitMode = 'page'; renderOriginal(pageNum).catch(function () {}); }
   else applyFlipZoom();
   if (S.showZoomBadge) S.showZoomBadge('Fit to page');
 }
@@ -1300,9 +1326,25 @@ document.addEventListener('DOMContentLoaded', function () {
   $('zoomIn').onclick = function () { zoomStep(1); };
   $('zoomOut').onclick = function () { zoomStep(-1); };
   var fitW = $('fitWidthBtn'); if (fitW) fitW.onclick = async function () { fitMode = 'width'; zoomFactor = 1; if (pdfDoc) await renderOriginal(pageNum); };
-  var fitH = $('fitHeightBtn'); if (fitH) fitH.onclick = async function () { fitMode = 'height'; zoomFactor = 1; if (pdfDoc) await renderOriginal(pageNum); };
+  // FIT-PAGE (2026-12-03): the "Fit page" button used to set fitMode
+  // 'height' with the 0.82 fudge — it fit the height only and could
+  // still overflow the width. It now sets true fit-page (whole page
+  // on screen, width AND height), which is also the default.
+  var fitH = $('fitHeightBtn'); if (fitH) fitH.onclick = async function () { fitMode = 'page'; zoomFactor = 1; if (pdfDoc) await renderOriginal(pageNum); };
   var fsBtn = $('fullscreenBtn'); if (fsBtn) { fsBtn.onclick = toggleFullscreen; fsBtn.setAttribute('aria-pressed', 'false'); }
   ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(function (ev) { document.addEventListener(ev, onFullscreenChange); });
+  // FIT-PAGE (2026-12-03): the PDF reader had NO resize listener, so
+  // rotating a phone, snapping a window or changing browser zoom left
+  // the Original page rendered at the old viewport's fit — too big or
+  // too small. Re-fit on resize (debounced): Original re-renders at
+  // the current fit (zoomFactor is kept, so a zoomed page stays
+  // zoomed); Smart and Flipbook are CSS-sized and need no re-render.
+  var pdfResizeTimer = null;
+  window.addEventListener('resize', function () {
+    if (!pdfDoc || mode !== 'original') return;
+    clearTimeout(pdfResizeTimer);
+    pdfResizeTimer = setTimeout(function () { renderOriginal(pageNum).catch(function () {}); }, 150);
+  });
   // Comfort presets — one tap sets font / line height / margins /
   // paragraph spacing together, then saves the choice.
   document.querySelectorAll('[data-preset]').forEach(function (b) {
