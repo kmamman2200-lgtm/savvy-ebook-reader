@@ -23,6 +23,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@400;600;700;800&display=swap" rel="stylesheet">
 <title>Reader — SAVVY Publications</title>
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="amazing.css"><!-- AMAZING FEATURES (2026-12-02): finish celebration, focus mode, goal ring, quote card, streak lights, offline badge -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
 <body>
@@ -189,6 +190,24 @@
       </div>
       <p class="muted" id="flipHint" style="text-align:center">—</p>
     </div>
+    <!-- PREMIUM PAGE MOVEMENT — PDF (2026-12-02): floating one-tap page
+         controls. Always visible while a book is open, so turning a page
+         never means scrolling up to the toolbar (which auto-hides). The
+         pill shows the current page; the slider scrubs; "Go to" jumps.
+         Hidden until a book opens (.no-book, see styles.css). The
+         Fullscreen button and its hooks are untouched. -->
+    <button class="float-chevron float-chevron-left" id="floatPrev" type="button" aria-label="Previous page">‹</button>
+    <button class="float-chevron float-chevron-right" id="floatNext" type="button" aria-label="Next page">›</button>
+    <div class="float-nav" id="floatNav" role="group" aria-label="Page navigation">
+      <button class="float-nav-btn" id="floatPrevBtn" type="button" aria-label="Previous page">‹ Prev</button>
+      <span class="float-pill" id="floatPagePill" aria-live="polite">—</span>
+      <span class="float-scrub-wrap">
+        <span class="float-bubble" id="scrubBubble" hidden>1</span>
+        <input type="range" id="pageScrub" min="1" max="1" step="1" value="1" aria-label="Scrub to a page">
+      </span>
+      <button class="float-nav-btn" id="floatNextBtn" type="button" aria-label="Next page">Next ›</button>
+      <label class="float-goto">Go to <input type="number" id="floatGoPage" min="1" inputmode="numeric" aria-label="Go to page"> <button class="float-nav-btn float-go-btn" id="floatGoBtn" type="button">Go</button></label>
+    </div>
   </div>
   </div><!-- /reader-shell -->
   <p class="muted" style="text-align:center">Shortcuts: ← → turn pages • F flipbook • B bookmark • Esc close panels</p>
@@ -217,6 +236,7 @@
 <script src="library-3d.js"></script>
 <script src="reader.js"></script>
 <script src="share.js"></script>
+<script src="amazing.js"></script><!-- AMAZING FEATURES (2026-12-02) — additive only; see amazing.js -->
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
 <nav class="mobile-nav" aria-label="Quick navigation">
   <a href="index.html"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5 10.5V20h14v-9.5"/></svg><span>Home</span></a>
