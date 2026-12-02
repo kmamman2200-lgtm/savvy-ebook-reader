@@ -57,6 +57,56 @@
       r.onerror = function () { rej(r.error); };
     });
   }
+  // C1: ONE canonical id namespace for every entry point (home upload and
+  // in-reader upload). The in-reader picker used to invent a throwaway
+  // 'local-<filename>' id and never saved the file at all, so progress and
+  // highlights split or vanished depending on where the book was opened.
+  // saveBookFile stores the file under 'book-<Date.now()>' and re-uses the
+  // saved id when the same file (same name + size) is uploaded again.
+  function saveBookFile(name, format, data, size) {
+    return openDB().then(function (db) {
+      return new Promise(function (res, rej) {
+        var getAll = db.transaction('books', 'readonly').objectStore('books').getAll();
+        getAll.onsuccess = function () {
+          var list = getAll.result || [], found = null;
+          for (var i = 0; i < list.length; i++) {
+            if (list[i].name === name && list[i].size === size) { found = list[i]; break; }
+          }
+          if (found) { res(found.id); return; }
+          var id = 'book-' + Date.now();
+          var tx = db.transaction('books', 'readwrite');
+          tx.objectStore('books').put({ id: id, name: name, format: format, size: size, data: data, savedAt: new Date().toISOString() });
+          tx.oncomplete = function () { res(id); };
+          tx.onerror = function () { rej(tx.error); };
+        };
+        getAll.onerror = function () { rej(getAll.error); };
+      });
+    });
+  }
+  // C1/M10: adopt state saved under the old 'local-<filename>' id. If
+  // progress/bookmarks/highlights/notes exist under the legacy id and none
+  // exists yet under the canonical id, carry them over (never overwriting
+  // newer canonical state).
+  function adoptLegacyState(bookId, name) {
+    if (!name) return;
+    var legacy = 'local-' + name;
+    if (legacy === bookId) return;
+    ['progress', 'bookmarks', 'highlights', 'notes'].forEach(function (kind) {
+      try {
+        var target = localStorage.getItem(keyFor(bookId, kind));
+        var old = localStorage.getItem(keyFor(legacy, kind));
+        if (old !== null && (target === null || target === '[]' || target === 'null')) {
+          localStorage.setItem(keyFor(bookId, kind), old);
+        }
+      } catch (e) {}
+    });
+    try {
+      var lp = localStorage.getItem('savvyLastPage:' + legacy);
+      if (lp !== null && localStorage.getItem('savvyLastPage:' + bookId) === null) {
+        localStorage.setItem('savvyLastPage:' + bookId, lp);
+      }
+    } catch (e) {}
+  }
   function loadSavedBook(id) {
     return openDB().then(function (db) {
       return new Promise(function (res, rej) {
@@ -92,6 +142,7 @@
     loadProgress: loadProgress, legacyPage: legacyPage,
     watermarkText: watermarkText, fillWatermark: fillWatermark,
     loadSavedBook: loadSavedBook, escapeHtml: escapeHtml,
+    saveBookFile: saveBookFile, adoptLegacyState: adoptLegacyState,
     reducedMotion: reducedMotion, playTurnSound: playTurnSound
   };
 })(window);
