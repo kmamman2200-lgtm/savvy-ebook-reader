@@ -1005,3 +1005,64 @@ body.dark .settings-popover select,body.dark .settings-popover input[type=number
   .slim-bar .mode-switch button{flex:1 1 0}
   #pageInfo{min-width:0}
 }
+
+/* ============================================================
+   EPUB READING-AREA RENOVATION (2026-12-02, agent 3) —
+   real-browser audit fixes for epub.html:
+   1. Flipbook showed an empty cream void: the idle turning leaf
+      is a blank white panel covering the right page of the
+      spread (and the first spread's left page is blank by
+      layout), so the whole spread looked empty. The leaf is
+      now hidden until a turn actually animates (JS adds
+      .is-turning around the animation only).
+   2. Flipbook frame now fills the viewport below the toolbar
+      (CSS fallback here; epub.js fitFlipbookFrame() measures
+      the real toolbar height and sets the exact frame height).
+   3. Smart Reading column constrained to ~65–70 characters
+      per line (700px frame at the 18px default serif).
+   4. Designed empty state (#epubEmpty) replaces the bare file
+      picker when no EPUB is loaded; the viewer and the
+      flipbook overlay stay hidden until a book opens
+      (.has-book on .reader-stage, set by epub.js).
+   No new motion is added: the empty state reuses the existing
+   fadeUp entrance, already killed under
+   prefers-reduced-motion. Drop cap + chapter ornament live in
+   the EPUB content documents (injected by epub.js, scoped to
+   html.savvy-smart) — they cannot be styled from this sheet
+   because the book renders inside an iframe.
+   The Fullscreen button (#fullscreenBtn) and its
+   .is-fullscreen sizing above are untouched.
+   ============================================================ */
+/* 1 — idle flipbook leaf must not cover the page. */
+.flip-leaf{visibility:hidden}
+.flip-leaf.is-turning{visibility:visible}
+/* 2 — flipbook frame fills the viewport below the toolbar. */
+.reader-stage.mode-flipbook .epub-viewer-wrap{max-width:1200px}
+.reader-stage.mode-flipbook .epub-viewer{height:calc(100vh - 360px);height:calc(100dvh - 360px);min-height:520px}
+@media(max-width:760px){
+  .reader-stage.mode-flipbook .epub-viewer{height:calc(100vh - 300px);height:calc(100dvh - 300px);min-height:340px}
+}
+/* 3 — Smart Reading: narrow, book-like text column. */
+.reader-stage.mode-smart .epub-viewer-wrap{max-width:700px}
+/* 4 — designed empty state. */
+.epub-empty{max-width:640px;margin:0 auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-sm);padding:36px 28px 28px;text-align:center;animation:fadeUp 350ms var(--ease) both}
+.epub-empty-art{position:relative;width:150px;height:210px;margin:0 auto 8px;background-color:var(--pine);background-image:linear-gradient(180deg,rgba(14,42,34,.05) 30%,rgba(14,42,34,.8) 100%),var(--img-lake);background-size:cover,cover;background-position:center,center;border-radius:2px 8px 8px 2px;box-shadow:var(--shadow-lg);display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;text-align:left;padding:16px;color:#F4F7F3}
+.epub-empty-art::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:rgba(0,0,0,.28);box-shadow:inset -1px 0 0 rgba(255,255,255,.14)}
+.epub-empty-art-title{font-family:var(--font-display);font-size:18px;font-weight:700;line-height:1.25}
+.epub-empty-art-sub{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#D8E2D9;margin-top:4px}
+.epub-empty-ornament{color:var(--amber-dark);font-size:20px;margin:8px 0 0}
+.epub-empty h3{margin:8px 0 6px}
+.epub-empty p{margin:8px auto;max-width:52ch}
+.epub-empty-actions{justify-content:center;margin:20px 0 8px}
+.epub-empty .muted{margin:12px 0 0}
+.reader-stage:not(.has-book) #epubViewerWrap{display:none}
+.reader-stage:not(.has-book) #view-flipbook{display:none!important}
+.reader-stage.has-book #epubEmpty{display:none}
+body.dark .epub-empty{background:#152A22;border-color:#2C4237}
+@media(max-width:560px){
+  .epub-empty{padding:28px 20px 24px}
+  .epub-empty-art{width:126px;height:176px}
+}
+@media (prefers-reduced-motion:reduce){
+  .epub-empty{animation:none}
+}
