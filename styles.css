@@ -957,3 +957,51 @@ body.dark .featured-grid.shelf-3d::after,body.dark .shelf-plank,body.dark .colle
 .reader-shell.is-fullscreen .flip-stage { height: calc(100vh - 190px); min-height: 420px; max-width: 1200px; }
 .reader-shell.is-fullscreen .epub-viewer { height: calc(100vh - 150px); min-height: 480px; }
 .reader-shell.is-fullscreen .epub-viewer-wrap { max-width: 1200px; }
+
+/* ============================================================
+   SLIM READER TOOLBAR (2026-12-02, renovation) — one sticky
+   bar: page nav + mode switch + Contents + Bookmark + Aa
+   Settings + Fullscreen. Font, theme, line height, margins,
+   zoom, presets, go-to, search, bookmarks list, sound and
+   share live in the Aa Settings popover, with the SAME element
+   ids, so reader.js / epub.js wiring is untouched. The
+   duplicate Theme button is gone — themeSelect in the popover
+   is the one theme control. Book title + progress sit below
+   the bar as one slim line each, so the book is the first
+   thing on screen. Motion: transform/opacity only; off under
+   prefers-reduced-motion. Contrast: popover text uses the
+   same AA body/muted colours as the rest of the site.
+   ============================================================ */
+.reader-toolbar{padding:8px 10px}
+.slim-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.slim-bar .page-nav{display:flex;gap:8px;align-items:center;flex:0 0 auto}
+#pageInfo{font-size:var(--fs-ui);font-weight:700;color:var(--text);white-space:nowrap;text-align:center;min-width:96px}
+.slim-bar .mode-switch{flex:0 1 auto}
+.reader-bookline{display:flex;gap:10px;align-items:center;margin:10px 2px 2px}
+.reader-bookline .reader-title{margin:0;font-size:1.05rem;flex:1;min-width:0}
+.settings-popover{position:absolute;top:calc(100% + 8px);right:10px;z-index:60;width:min(360px,calc(100vw - 24px));max-height:min(72vh,600px);overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);padding:6px 16px 16px;text-align:left;animation:settingsPopIn 150ms var(--ease)}
+@keyframes settingsPopIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+.settings-popover h3{font-size:13px;font-family:var(--font-ui);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+.settings-popover h3:first-child{margin-top:10px}
+.settings-popover .settings-group{border-top:1px solid var(--border);padding-top:2px}
+.settings-popover .settings-group:first-child{border-top:0}
+.settings-popover label{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:var(--fs-ui);font-weight:600;color:var(--text);margin:8px 0;min-width:0}
+.settings-popover select,.settings-popover input[type=number]{padding:6px 8px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--surface);color:var(--text);font-family:var(--font-ui);max-width:100%}
+.settings-popover input[type=range]{width:120px;max-width:100%;accent-color:var(--emerald)}
+.settings-popover #fontSizeVal,.settings-popover #lineHeightVal,.settings-popover #marginVal{font-size:var(--fs-ui);font-weight:700;color:var(--text)}
+.settings-popover .btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.settings-popover #chapterSelect{max-width:100%}
+body.dark .settings-popover{background:#152A22;color:#E8EDE7;border-color:#3D5245}
+body.dark .settings-popover h3{color:#A9B8AC}
+body.dark .settings-popover select,body.dark .settings-popover input[type=number]{background:#132820;color:#E8EDE7;border-color:#3D5245}
+@media (prefers-reduced-motion:reduce){
+  .settings-popover{animation:none}
+}
+@media (max-width:760px){
+  /* Slim bar on phones: page nav + actions on row one, the mode
+     switch takes its own full-width row — two rows at most, and
+     the book is visible right below. */
+  .slim-bar .mode-switch{width:100%}
+  .slim-bar .mode-switch button{flex:1 1 0}
+  #pageInfo{min-width:0}
+}
