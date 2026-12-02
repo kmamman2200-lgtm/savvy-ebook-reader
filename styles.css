@@ -9,8 +9,8 @@
    + sparing warm amber accent. Human nature imagery: a real
    reader on a hillside, a hiker on a snowy ridge, a person
    by a mountain lake (silhouettes / back views, no faces).
-   Photos live in images/nature-v2/ (Pexels, free licence —
-   see README for credits). LIVE feel: gentle hero drift,
+   Photos live in images/nature-v2/ (original illustrations
+   generated for SAVVY Publications). LIVE feel: gentle hero drift,
    soft fade-in, floating mist — transform/opacity only, and
    ALL motion off under prefers-reduced-motion.
    Readability first: WCAG AA 4.5:1, text on solid or
@@ -45,12 +45,13 @@
   --border:#DFE4DC; --border-strong:#C9CFC6;
   --danger:#B42318; --danger-soft:#FDECEA; --ok:#276B3F; --ok-soft:#EAF4EC;
   --warning:#6B5527; --warning-soft:#F2EBDC; --info:#174C3A; --info-soft:#E3EDE7; --accent-text:#174C3A;
-  /* v2 nature photos (Pexels, free licence). Swap these four URLs
+  /* v2 nature images (original illustrations generated for
+     SAVVY Publications). Swap these four URLs
      to change every photo on the site — no other edits needed. */
-  --img-hero:url("images/nature-v2/reader-hillside.jpg");
-  --img-ridge:url("images/nature-v2/snowy-ridge.jpg");
-  --img-lake:url("images/nature-v2/mountain-lake.jpg");
-  --img-dawn:url("images/nature-v2/snowy-dawn.jpg");
+  --img-hero:url("images/nature-v2/green-hill-valley-reader.jpg");
+  --img-ridge:url("images/nature-v2/snow-peak-hiker-hero.jpg");
+  --img-lake:url("images/nature-v2/mountain-lake-dawn.jpg");
+  --img-dawn:url("images/nature-v2/glacier-ice-detail.jpg");
   /* Focus ring — visible on light and dark surfaces */
   --focus-ring:#8A6A24; --focus-ring-dark:#E9C46A;
   /* Type */
