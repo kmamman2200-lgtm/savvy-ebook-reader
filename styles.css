@@ -5,8 +5,9 @@
    Direction v2: VERY PROFESSIONAL + CLEAN, warm human feel,
    graphics that feel LIVE. Generous whitespace, strict grid,
    one clear focal point per screen. Restrained palette —
-   cool professional: ice blue + deep pine + warm stone/ivory
-   + sparing warm amber accent. Human nature imagery: a real
+   deep pine + warm stone/ivory + sparing warm amber accent.
+   Ice blue appears ONLY in the glacier photo itself, never
+   as a box, band or button surface. Human nature imagery: a real
    reader on a hillside, a hiker on a snowy ridge, a person
    by a mountain lake (silhouettes / back views, no faces).
    Photos live in images/nature-v2/ (original illustrations
@@ -23,10 +24,11 @@
    page. Only ONE primary per screen/section. See .btn.
 
    Contrast (measured, AA 4.5:1): white on deep pine 15.30,
-   ivory on deep pine 13.92, ice-blue on deep pine 12.37,
-   sage-mist on deep pine 8.31, pine on ivory 13.92, body
-   #33413A on ivory 9.76, muted #4C5850 on ivory 6.78,
-   dark amber #8A6A24 on ivory 4.58, white on danger 6.57.
+   ivory on deep pine 13.92, sage-mist on deep pine 8.31,
+   pine on ivory 13.92, body #33413A on ivory 9.76, muted
+   #4C5850 on ivory 6.78, dark amber #8A6A24 on ivory 4.58,
+   white on danger 6.57. Reading text is 17-19px; toolbar
+   values and status lines are 15px semibold, never 13px grey.
    Fonts: Noto Serif Bengali (display / reading) + Noto Sans
    Bengali (UI) — full Latin AND Bangla support, with system
    fallbacks so the site still works offline.
@@ -36,10 +38,10 @@
   --pine:#0E2A22; --pine-deep:#0A1F19; --pine-mid:#16382E;
   --emerald:#174C3A; --emerald-hover:#123D2F; --emerald-soft:#E3EDE7; --emerald-line:#C4D6CB;
   --sage:#7FA08F; --sage-soft:#E7EDE7; --sage-deep:#5B7A68; --sage-mist:#A9C6B2;
-  --ice:#DCE9F2; --ice-soft:#EAF3F8; --ice-line:#B9D2E4;
+  --ice:#D8E4D9; --ice-soft:#EDF1EA; --ice-line:#C4D6CB; /* v2.1: was pale blue — now pale sage green, same names so every use follows */
   --stone:#EFEAE0; --ivory:#F7F4EC;
   --amber:#B98A2F; --amber-dark:#8A6A24; --amber-soft:#F6EDD8; /* amber text only in --amber-dark, never --amber on light */
-  --bg:#F7F4EC; --surface:#FCFDFB; --surface-warm:#EDF1EA; --mist:#EAF3F8;
+  --bg:#F7F4EC; --surface:#FCFDFB; --surface-warm:#EDF1EA; --mist:#EDF1EA; /* was pale blue */
   --text:#1B2320; --body:#33413A; --muted:#4C5850; /* measured AA on ivory */
   --border:#DFE4DC; --border-strong:#C9CFC6;
   --danger:#B42318; --danger-soft:#FDECEA; --ok:#276B3F; --ok-soft:#EAF4EC;
@@ -53,6 +55,16 @@
   --img-dawn:url("images/nature-v2/glacier-ice-detail.jpg");
   /* Focus ring — visible on light and dark surfaces */
   --focus-ring:#8A6A24; --focus-ring-dark:#E9C46A;
+  /* Type scale (v2.1) — one display serif, one readable body,
+     one small muted style for captions/status ONLY.
+     Display 36-52px / H1 32-44px / H2 26-34px / H3 22-26px /
+     body 17px (line-height 1.7) / reading text 19px (1.8) /
+     toolbar values + status lines 15px semibold / captions 13px. */
+  --fs-display:clamp(2.25rem,4.5vw,3.25rem);
+  --fs-h1:clamp(2rem,4vw,2.75rem);
+  --fs-h2:clamp(1.625rem,3vw,2.125rem);
+  --fs-h3:clamp(1.375rem,2.5vw,1.625rem);
+  --fs-body:1.0625rem; --fs-read:1.1875rem; --fs-ui:0.9375rem; --fs-caption:0.8125rem;
   /* Type */
   --font-display:"Noto Serif Bengali",Georgia,"Times New Roman",serif;
   --font-ui:"Noto Sans Bengali","Hind Siliguri",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
@@ -69,9 +81,11 @@
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;font-family:var(--font-ui);background-color:var(--bg);color:var(--text);line-height:1.6;-webkit-font-smoothing:antialiased}
+body{margin:0;font-family:var(--font-ui);background-color:var(--bg);color:var(--text);font-size:var(--fs-body);line-height:1.7;-webkit-font-smoothing:antialiased}
 h1,h2,h3{font-family:var(--font-display);line-height:1.2;color:var(--text);letter-spacing:-.01em}
-h1{font-size:clamp(2rem,4vw,2.75rem)} h2{font-size:clamp(1.5rem,3vw,2rem)} h3{font-size:clamp(1.25rem,2.5vw,1.5rem)}
+h1{font-size:var(--fs-h1)} h2{font-size:var(--fs-h2)} h3{font-size:var(--fs-h3)}
+/* Captions/status ONLY — never for text a visitor must read. */
+.caption{font-size:var(--fs-caption);color:var(--muted);line-height:1.5}
 a{color:var(--emerald);text-decoration:none}
 a:hover{text-decoration:underline}
 :focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px;border-radius:2px}
@@ -97,11 +111,11 @@ nav a[aria-current="page"]::after{transform:scaleX(1)}
 .hero{position:relative;overflow:hidden;background-color:var(--pine);color:#F4F7F3;border-radius:var(--r-xl);margin:20px 0;box-shadow:var(--shadow-lg);display:grid;grid-template-columns:1.05fr 1fr;min-height:340px}
 .hero-copy{padding:var(--s7) var(--s6);display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
 .hero-copy::before{content:"";display:block;width:56px;height:3px;background:var(--amber);border-radius:2px;margin-bottom:20px}
-.hero .eyebrow{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ice);background:rgba(220,233,242,.12);border:1px solid rgba(220,233,242,.45);border-radius:999px;padding:6px 14px;margin-bottom:14px}
-.hero h1{margin:0 0 8px;font-size:clamp(2rem,4vw,2.75rem);color:#F4F7F3}
-.hero p{margin:8px 0;color:#C7D2C9;max-width:560px;font-size:17px}
+.hero .eyebrow{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#D8E4D9;background:rgba(216,228,217,.12);border:1px solid rgba(216,228,217,.45);border-radius:999px;padding:6px 14px;margin-bottom:14px}
+.hero h1{margin:0 0 8px;font-size:var(--fs-display);color:#F4F7F3}
+.hero p{margin:8px 0;color:#C7D2C9;max-width:560px;font-size:1.125rem;line-height:1.65}
 .hero .hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
-.hero .hero-note{margin-top:16px;font-size:14px;color:var(--sage-mist)}
+.hero .hero-note{margin-top:16px;font-size:var(--fs-ui);color:var(--sage-mist)}
 /* HERO EXPERIENCE (2026-12-02): staggered entrance — eyebrow, headline,
    copy, format badges, actions, note, scroll cue, one at a time (80ms
    steps, 500ms ease-out, transform/opacity only) — so the first 5
@@ -128,7 +142,7 @@ nav a[aria-current="page"]::after{transform:scaleX(1)}
    gentle scroll parallax in app.js, so no transform animation here. */
 .hero-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 38%;display:block;animation:heroDrift 28s ease-in-out infinite alternate;will-change:transform}
 .hero-photo figcaption{position:absolute;left:12px;bottom:12px;z-index:2;background:rgba(10,31,25,.82);color:#F4F7F3;font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid rgba(244,247,243,.25)}
-.hero-mist{position:absolute;left:-10%;right:-10%;bottom:-6%;height:42%;z-index:1;pointer-events:none;background:radial-gradient(ellipse 60% 100% at 30% 100%,rgba(234,243,248,.55),rgba(234,243,248,0) 70%),radial-gradient(ellipse 55% 100% at 75% 100%,rgba(234,243,248,.4),rgba(234,243,248,0) 70%);animation:mistDrift 16s ease-in-out infinite alternate;will-change:transform,opacity}
+.hero-mist{position:absolute;left:-10%;right:-10%;bottom:-6%;height:42%;z-index:1;pointer-events:none;background:radial-gradient(ellipse 60% 100% at 30% 100%,rgba(247,244,236,.55),rgba(247,244,236,0) 70%),radial-gradient(ellipse 55% 100% at 75% 100%,rgba(247,244,236,.4),rgba(247,244,236,0) 70%);animation:mistDrift 16s ease-in-out infinite alternate;will-change:transform,opacity}
 @keyframes heroDrift{from{transform:scale(1.08) translateY(-6px)}to{transform:scale(1) translateY(0)}}
 @keyframes mistDrift{from{transform:translateX(-3%);opacity:.75}to{transform:translateX(3%);opacity:1}}
 /* ---------- Nature strip — the three v2 photos, quiet captions ---------- */
@@ -146,7 +160,7 @@ nav a[aria-current="page"]::after{transform:scaleX(1)}
 }
 .nature-card figcaption{padding:16px 18px;border-top:3px solid var(--amber)}
 .nature-card figcaption strong{display:block;font-family:var(--font-display);font-size:18px;margin-bottom:2px}
-.nature-card figcaption span{font-size:14px;color:var(--muted)}
+.nature-card figcaption span{font-size:var(--fs-ui);color:var(--muted)}
 /* ---------- Reading moment — warm golden-hour band (5th v2 image) ----------
    Split band: solid paper panel left, photo right with a slow drift
    (transform only) and a solid pine caption chip. Text never sits on
@@ -167,7 +181,7 @@ nav a[aria-current="page"]::after{transform:scaleX(1)}
 .reader-band{position:relative;overflow:hidden;background-color:var(--pine);color:#F4F7F3;border-radius:var(--r-lg);margin:20px 0 4px;box-shadow:var(--shadow);display:grid;grid-template-columns:1fr 220px;min-height:132px}
 .reader-band-copy{padding:24px 28px;display:flex;flex-direction:column;justify-content:center}
 .reader-band-copy h1{margin:0 0 4px;font-size:clamp(1.5rem,3vw,1.9rem);color:#F4F7F3}
-.reader-band-copy p{margin:0;font-size:15px;color:#C7D2C9}
+.reader-band-copy p{margin:0;font-size:var(--fs-body);color:#C7D2C9}
 .reader-band-copy::before{content:"";display:block;width:40px;height:3px;background:var(--amber);border-radius:2px;margin-bottom:12px}
 .reader-band-photo{position:relative;margin:0;overflow:hidden;min-height:120px}
 .reader-band-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;display:block;animation:heroDrift 32s ease-in-out infinite alternate;will-change:transform}
@@ -245,7 +259,7 @@ nav a[aria-current="page"]::after{transform:scaleX(1)}
 .sample-card{border-top:3px solid var(--ice-line)}
 .sample-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:16px 0 8px}
 @media (max-width:560px){.welcome-actions .btn,.sample-actions .btn{flex:1 1 100%}}
-body.dark .welcome-banner{background:#16242B;border-color:#2C4552}
+body.dark .welcome-banner{background:#152A22;border-color:#2C4237}
 body.dark .welcome-title{color:#E8EDE6}
 
 /* ---------- Cards, grid, books ---------- */
@@ -259,7 +273,7 @@ body.dark .welcome-title{color:#E8EDE6}
 .book-cover.two{background-color:var(--pine-mid);background-image:linear-gradient(180deg,rgba(14,42,34,.02) 30%,rgba(14,42,34,.78) 100%),var(--img-lake);background-size:cover,cover;background-position:center,center}
 .book-body{padding:18px}.book-body h3{margin:0 0 6px}
 .book-body .btn{margin-top:10px}
-.muted{color:var(--muted);font-size:14px}
+.muted{color:var(--muted);font-size:var(--fs-ui)}
 .notice{background:var(--mist);border:1px solid var(--sage-deep);border-radius:var(--r-md);padding:14px 16px;margin:14px 0}
 .warning{background:var(--danger-soft);border:1px solid var(--danger);border-radius:var(--r-md);padding:14px 16px;margin:14px 0}
 .upload{border:2px dashed var(--sage-deep);border-radius:var(--r-lg);padding:24px;text-align:center;background:var(--mist)}
@@ -275,21 +289,33 @@ footer strong{color:var(--text)}
    this rule only keeps the rows aligned with equal gaps. */
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-start;margin:12px 0}
 .toolbar .btn{flex:0 0 auto}
-#pdfCanvas{max-width:100%;height:auto;display:block;margin:0 auto;border:1px solid var(--border);box-shadow:var(--shadow-lg);background:#fff;border-radius:2px}
-.page-wrap{position:relative;max-width:820px;margin:0 auto;user-select:none;-webkit-user-select:none}
+#pdfCanvas{max-width:100%;height:auto;display:block;margin:0 auto;background:#fff;border-radius:2px;transition:opacity 180ms var(--ease)}
+/* The page itself: white paper on the darker stage, with a real layered
+   drop shadow so it reads as a physical page, not a flat box. The
+   border + shadow live on the wrap (which also holds the footer mark),
+   so the canvas needs no border of its own. */
+.page-wrap{position:relative;max-width:820px;margin:0 auto;background:#fff;border:1px solid var(--border);border-radius:2px;box-shadow:0 1px 2px rgba(14,42,34,.10),0 12px 28px rgba(14,42,34,.16),0 28px 56px rgba(14,42,34,.14);padding:0 0 4px;user-select:none;-webkit-user-select:none}
 .page-wrap canvas{-webkit-user-drag:none;user-select:none}
-.watermark{position:absolute;inset:0;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.watermark span{transform:rotate(-30deg);font-size:22px;font-weight:800;color:rgba(0,0,0,.10);white-space:nowrap}
+/* Single faint footer mark on the page — the ONLY mark left after the
+   diagonal tiled watermark was removed. Decorative (aria-hidden in the
+   HTML), small caps, low-contrast grey-green on the white page. */
+.page-mark{margin:10px 0 6px;text-align:center;font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:rgba(27,35,32,.42)}
+/* Legal / privacy note, moved off the top of the reader into a small
+   disclosure just above the footer. Closed by default; the full text
+   is one tap away, keyboard accessible, no JS needed. */
+.reader-info{max-width:680px;margin:20px auto 0;text-align:center;font-size:13px;color:var(--muted)}
+.reader-info summary{cursor:pointer;font-weight:600;color:var(--emerald);display:inline-block;padding:6px 10px;border-radius:8px}
+.reader-info summary:hover{background:var(--ice-soft)}
+.reader-info p{margin:10px 0 0;text-align:left;line-height:1.6}
 /* Anti-screenshot guard overlay: covers the whole page when shown */
 #screenshotGuard{position:fixed;inset:0;z-index:120;background:#0A1F19;color:#F4F7F3;display:none;align-items:center;justify-content:center;text-align:center;padding:24px}
 #screenshotGuard.on{display:flex}
 #screenshotGuard .guard-box{max-width:420px}
 #screenshotGuard .guard-title{font-size:26px;font-weight:800;margin-bottom:12px;font-family:var(--font-display)}
 #screenshotGuard p{margin:8px 0;opacity:.95}
-#screenshotGuard .guard-small{font-size:14px;opacity:.75}
-/* Tiled watermark layer inside the reader (filled by reader.js) */
-.watermark-tiles{position:absolute;inset:0;pointer-events:none;overflow:hidden;display:flex;flex-wrap:wrap;align-content:space-around;justify-content:space-around}
-.watermark-tiles span{transform:rotate(-30deg);font-size:15px;font-weight:800;color:rgba(0,0,0,.10);white-space:nowrap;margin:18px 10px}
+#screenshotGuard .guard-small{font-size:var(--fs-ui);opacity:.75}
+/* (Diagonal tiled watermark removed 2026-12-02 — it stamped across the
+   book text. See .page-mark above for the single faint footer mark.) */
 
 /* ---------- Dark mode: cool misty night forest, never pure black ---------- */
 body.dark{background-color:#0D1F19;color:#E8EDE7}
@@ -394,7 +420,9 @@ body.dark .result-list li{border-color:#2C4237}
 .library-controls select{padding:11px 12px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--surface);color:var(--text);font-size:16px;font-family:var(--font-ui);min-height:44px}
 .library-controls select:focus{border-color:var(--emerald);outline:2px solid var(--emerald-soft);box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--emerald)}
 .library-search{flex:1 1 280px;min-width:240px}
-.saved-book{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px 18px;margin:12px 0;box-shadow:var(--shadow-sm)}
+.saved-book{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px 18px;margin:12px 0;box-shadow:var(--shadow-sm);transition:transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
+@media (hover:hover){.saved-book:hover{transform:translateY(-2px);box-shadow:var(--shadow)}}
+.saved-book:focus-within{transform:translateY(-2px);box-shadow:var(--shadow)}
 .saved-book-main{min-width:0;flex:1 1 260px}
 .saved-book-title{font-family:var(--font-display);font-weight:700;font-size:17px;margin:0 0 2px;overflow-wrap:break-word}
 .saved-book .muted{margin:0}
@@ -410,7 +438,7 @@ body.dark .saved-book,body.dark .keep-exploring{background:#152A22;border-color:
 .why-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:12px 0}
 .why-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s5);box-shadow:var(--shadow-sm);animation:fadeUp 350ms var(--ease) backwards;transition:transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
 .why-card h3{margin:0 0 6px}
-.why-card .limit{font-size:13px;color:var(--muted);border-top:1px dashed var(--border);padding-top:8px;margin-top:10px}
+.why-card .limit{font-size:14px;color:var(--muted);border-top:1px dashed var(--border);padding-top:8px;margin-top:10px}
 .footer-links a{color:var(--emerald);font-weight:600}
 @media(max-width:600px){
   .format-badges{gap:8px}
@@ -424,12 +452,20 @@ body.dark .saved-book,body.dark .keep-exploring{background:#152A22;border-color:
 .reader-toolbar.auto-hidden{opacity:0;transform:translateY(-8px);pointer-events:none}
 .reader-toolbar:hover,.reader-toolbar:focus-within{opacity:1;transform:none;pointer-events:auto}
 .toolbar-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}
-.reader-title{margin:0;font-size:1.25rem;flex:1;min-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reader-title{margin:0;font-size:1.5rem;flex:1;min-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Toolbar values a visitor must read — 15px semibold, body colour,
+   never 13px grey. Covers #pageInfo, #fontSizeVal, #lineHeightVal,
+   #marginVal and the Comfort label (class in reader.html/epub.html). */
+#pageInfo{font-size:var(--fs-ui);font-weight:600;color:var(--text);white-space:nowrap}
+.settings-row label{font-size:var(--fs-ui);font-weight:600;color:var(--text)}
+.settings-row #fontSizeVal,.settings-row #lineHeightVal,.settings-row #marginVal{font-size:var(--fs-ui);font-weight:700;color:var(--text)}
+.preset-label{font-size:var(--fs-ui);font-weight:600}
+.mode-switch button{font-size:var(--fs-ui)}
 .toolbar-back{flex-shrink:0}
 /* Mode switch — one segmented control, same 40px height language
    as the button system; active segment is filled deep pine. */
 .mode-switch{display:flex;border:1px solid var(--border-strong);border-radius:8px;overflow:hidden;flex-shrink:0;height:40px}
-.mode-switch button{border:0;background:var(--surface);color:var(--pine);font-weight:600;padding:0 14px;height:40px;cursor:pointer;font-family:var(--font-ui);font-size:14px;line-height:1;transition:background var(--dur) var(--ease),color var(--dur) var(--ease)}
+.mode-switch button{border:0;background:var(--surface);color:var(--pine);font-weight:600;padding:0 14px;height:40px;cursor:pointer;font-family:var(--font-ui);font-size:var(--fs-ui);line-height:1;transition:background var(--dur) var(--ease),color var(--dur) var(--ease)}
 .mode-switch button+button{border-left:1px solid var(--border-strong)}
 .mode-switch button:hover{background:var(--ice-soft)}
 .mode-switch button.active{background:var(--pine);color:#fff}
@@ -437,7 +473,7 @@ body.dark .saved-book,body.dark .keep-exploring{background:#152A22;border-color:
 /* Press feedback on the segmented mode switch: the tapped segment
    darkens into its pressed fill (transform only for the lift — the
    switch never grows). */
-.mode-switch button:not(.active):active{background:var(--ice-deep)}
+.mode-switch button:not(.active):active{background:var(--sage-soft)}
 .mode-switch button.active:active{background:var(--pine-mid)}
 .settings-row select,.settings-row input[type=number]{padding:6px 8px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--surface);color:var(--text);font-family:var(--font-ui)}
 .settings-row input[type=range]{width:90px;accent-color:var(--emerald)}
@@ -446,8 +482,8 @@ body.dark .saved-book,body.dark .keep-exploring{background:#152A22;border-color:
    so the reader can see the next quarter coming. Pure decoration. */
 .progress-wrap::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent calc(25% - 1px),rgba(252,253,251,.9) 25%,transparent calc(25% + 1px),transparent calc(50% - 1px),rgba(252,253,251,.9) 50%,transparent calc(50% + 1px),transparent calc(75% - 1px),rgba(252,253,251,.9) 75%,transparent calc(75% + 1px))}
 .progress-bar{height:100%;width:0;background:var(--emerald);transition:width 300ms var(--ease)}
-.progress-label{margin:2px 0 0;font-size:13px}
-.session-label{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.progress-label{margin:2px 0 0;font-size:var(--fs-ui);font-weight:600;color:var(--body)}
+.session-label{margin:2px 0 0;font-size:var(--fs-ui);font-weight:600;color:var(--body)}
 /* Comfort presets — one tap, same button system as everywhere else. */
 .preset-row{display:inline-flex;gap:8px;flex-wrap:wrap;align-items:center}
 .preset-row .btn[aria-pressed="true"]{background:var(--pine);color:#fff;border-color:var(--pine)}
@@ -469,18 +505,36 @@ body.dark .saved-book,body.dark .keep-exploring{background:#152A22;border-color:
 #tocList ul{list-style:none;padding:0;margin:0}
 #tocList ul ul{padding-left:18px}
 .hl-dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:middle}
-.reader-stage{margin:16px 0;position:relative}
-.reader-stage[data-theme="sepia"]{background:#F5EEDD}
-.reader-stage[data-theme="dark"]{background:#0D1F19}
-.reader-stage[data-theme="paper"]{background:#F3F5F1}
-.reader-stage[data-theme="light"]{background:#FCFDFB}
-.smart-view{max-width:680px;margin:0 auto;padding:var(--reader-margin,24px);background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--shadow-sm);height:72vh;overflow-y:auto;font-family:"Noto Serif Bengali",Georgia,serif;overflow-wrap:break-word;word-break:normal;text-wrap:pretty;line-height:1.7}
+/* ---------- Book stage (2026-12-02, renovation) ----------
+   The page sits centred on a soft, slightly darker reading surface —
+   warm stone for light/paper, deeper warm paper for sepia, near-black
+   green for night — with generous padding on every side, so the page
+   never touches the stage edge or the bottom of the screen. The stage
+   itself has a soft frame; the real drop shadow belongs to the page
+   (.page-wrap / .smart-view / .flip-stage), not to the stage. */
+.reader-stage{margin:16px 0 24px;position:relative;padding:32px 20px 56px;background:#EDE9DE;border:1px solid var(--border);border-radius:var(--r-lg)}
+/* TYPE+MOTION (v2.1) — soft fade when the reading mode changes:
+   the newly shown view fades in over 300ms (opacity only).
+   The global prefers-reduced-motion kill-switch below turns
+   this off, like every other animation on the site. */
+@keyframes modeFade{from{opacity:0}to{opacity:1}}
+.reader-view:not([hidden]){animation:modeFade 300ms var(--ease) both}
+#view-flipbook:not([hidden]) .flip-stage{animation:modeFade 300ms var(--ease) both}
+.reader-stage[data-theme="sepia"]{background:#EADFC4}
+.reader-stage[data-theme="dark"]{background:#0A1A14}
+.reader-stage[data-theme="paper"]{background:#E6E9E1}
+.reader-stage[data-theme="light"]{background:#EDE9DE}
+.smart-view{max-width:680px;margin:0 auto;padding:var(--reader-margin,24px);background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:0 1px 2px rgba(14,42,34,.10),0 12px 28px rgba(14,42,34,.16),0 28px 56px rgba(14,42,34,.14);height:72vh;overflow-y:auto;font-family:"Noto Serif Bengali",Georgia,serif;font-size:var(--fs-read);overflow-wrap:break-word;word-break:normal;text-wrap:pretty;line-height:1.8}
 .smart-view.font-sans{font-family:"Noto Sans Bengali",system-ui,sans-serif}
 .smart-view p{margin:0 0 var(--reader-para,12px)}
 .smart-view .smart-head{font-size:1.25em;margin:1.2em 0 .5em;color:var(--pine);line-height:1.3}
 .smart-view .smart-page-no{text-align:center;color:var(--muted);font-size:.85em;margin-top:24px}
 .smart-view .smart-page-no::before{content:"";display:block;width:48px;height:2px;background:var(--amber);margin:0 auto 10px;border-radius:2px}
-.smart-view .smart-loading{color:var(--muted)}
+.smart-view .smart-loading{color:var(--body);font-size:var(--fs-ui);font-weight:600}
+.smart-view .smart-loading::before{content:"";display:block;height:8px;border-radius:999px;margin-bottom:12px;background:linear-gradient(90deg,var(--amber-soft),#E9D9A8,var(--amber-soft));animation:shimmerPulse 1.2s ease-in-out infinite alternate}
+@keyframes shimmerPulse{from{opacity:.5}to{opacity:1}}
+/* Same warm shimmer for the home-page "Loading your saved books…" line. */
+.loading-shimmer::before{content:"";display:block;height:8px;border-radius:999px;margin-bottom:12px;background:linear-gradient(90deg,var(--amber-soft),#E9D9A8,var(--amber-soft));animation:shimmerPulse 1.2s ease-in-out infinite alternate}
 /* Reading themes — calm, solid surfaces (never a photo, never a
    texture behind text). Sepia is warm paper, Night is charcoal-green. */
 .reader-stage[data-theme="sepia"] .smart-view{background:#F5EEDD;color:#433422;border-color:#D8CDB2}
@@ -498,12 +552,15 @@ body.dark .saved-book,body.dark .keep-exploring{background:#152A22;border-color:
 .thumb-canvas canvas{display:block;width:64px;height:auto}
 .thumb-no{display:block;text-align:center;font-size:13px;color:var(--muted)}
 /* Flipbook */
-.flip-stage{position:relative;max-width:900px;height:62vh;min-height:420px;margin:0 auto;perspective:1600px;display:flex;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--shadow-lg);overflow:hidden;cursor:pointer}
+.flip-stage{position:relative;max-width:900px;height:62vh;min-height:420px;margin:0 auto;perspective:1600px;display:flex;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:0 1px 2px rgba(14,42,34,.10),0 12px 28px rgba(14,42,34,.18),0 28px 56px rgba(14,42,34,.16);overflow:hidden;cursor:pointer}
 .flip-page{flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#fff}
 .flip-page img{max-width:100%;max-height:100%;object-fit:contain;display:block}
 .flip-left{border-right:1px solid var(--border);box-shadow:inset -18px 0 24px -18px rgba(0,0,0,.35)}
 .flip-right{box-shadow:inset 18px 0 24px -18px rgba(0,0,0,.35)}
-.flip-spine{position:absolute;left:50%;top:0;bottom:0;width:2px;background:rgba(0,0,0,.18);transform:translateX(-50%)}
+/* Visible centre gutter: a 14px gradient spine — dark at the fold,
+   fading out both ways — so the spread reads as an open book, not
+   two flat panels. The old 2px line was barely visible. */
+.flip-spine{position:absolute;left:50%;top:0;bottom:0;width:14px;background:linear-gradient(90deg,rgba(0,0,0,0) 0%,rgba(0,0,0,.10) 35%,rgba(0,0,0,.32) 50%,rgba(0,0,0,.10) 65%,rgba(0,0,0,0) 100%);transform:translateX(-50%);pointer-events:none}
 .flip-leaf{position:absolute;top:0;bottom:0;left:50%;width:50%;transform-origin:left center;transform-style:preserve-3d;pointer-events:none;z-index:5}
 .flip-leaf-face{position:absolute;inset:0;backface-visibility:hidden;background:#fff;overflow:hidden;display:flex;align-items:center;justify-content:center;box-shadow:0 0 24px rgba(0,0,0,.25)}
 .flip-leaf-face img{max-width:100%;max-height:100%;object-fit:contain}
@@ -516,13 +573,15 @@ body.dark .saved-book,body.dark .keep-exploring{background:#152A22;border-color:
 .flip-overlay-stage{position:absolute;inset:0;z-index:6;background:transparent;border:0;box-shadow:none;pointer-events:auto}
 .flip-overlay-stage .flip-leaf{pointer-events:none}
 /* EPUB viewer */
-.epub-viewer-wrap{position:relative;max-width:900px;margin:0 auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--shadow-sm)}
+.epub-viewer-wrap{position:relative;max-width:900px;margin:0 auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:0 1px 2px rgba(14,42,34,.10),0 12px 28px rgba(14,42,34,.16),0 28px 56px rgba(14,42,34,.14)}
 .epub-viewer{height:72vh;min-height:480px}
-.epub-watermark{position:absolute;inset:0;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden;z-index:3}
-.epub-watermark{transform:rotate(-30deg);font-size:18px;font-weight:800;color:rgba(0,0,0,.07);white-space:nowrap}
+/* (Diagonal EPUB watermark removed 2026-12-02 — same reason as PDF:
+   it crossed the book text. The .page-mark below the viewer is the
+   only mark now.) */
 @media (prefers-reduced-motion:reduce){
   .flip-leaf.anim-forward,.flip-leaf.anim-back{animation:none!important}
   .reader-toolbar{transition:none}
+  .reader-view:not([hidden]),#view-flipbook:not([hidden]) .flip-stage,.smart-view .smart-loading::before,.loading-shimmer::before{animation:none!important}
 }
 @media(max-width:760px){
   .flip-stage{height:52vh;min-height:340px}
@@ -582,7 +641,7 @@ input[type=file]{max-width:100%}
 .result-list button{max-width:100%;overflow-wrap:anywhere}
 @media(max-width:760px){
   .mode-switch{width:100%}
-  .mode-switch button{flex:1 1 0;padding:0 8px;font-size:13px}
+  .mode-switch button{flex:1 1 0;padding:0 8px;font-size:14px}
   .hero-actions .btn{white-space:normal;height:auto;min-height:52px;line-height:1.35;padding-top:12px;padding-bottom:12px}
   #uploadBtn{white-space:normal;height:auto;min-height:52px;line-height:1.35}
   .hero-copy{padding:28px 20px}
@@ -590,10 +649,10 @@ input[type=file]{max-width:100%}
 @media(max-width:480px){
   header{padding:12px 14px}
   .logo{font-size:20px}
-  .logo small{font-size:11px}
+  .logo small{font-size:12px}
   nav a{margin-left:12px;font-size:14px}
   .container{padding:12px}
-  .mode-switch button{font-size:12px;padding:0 6px}
+  .mode-switch button{font-size:13px;padding:0 6px}
 }
 
 /* ============================================================
@@ -623,7 +682,7 @@ input[type=file]{max-width:100%}
     position:relative;flex:1 1 0;min-width:0;
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
     min-height:56px;padding:6px 2px 8px;
-    color:var(--muted);font-size:12px;font-weight:600;line-height:1.2;text-align:center;
+    color:var(--muted);font-size:13px;font-weight:600;line-height:1.2;text-align:center;
   }
   .mobile-nav a:hover{color:var(--pine);text-decoration:none}
   .mobile-nav a svg{flex:none}
@@ -720,7 +779,7 @@ input[type=file]{max-width:100%}
 .continue-book>div{min-width:0}
 .streak-box{margin-top:16px;padding-top:16px;border-top:1px solid var(--border)}
 .streak-line{margin:0 0 10px}
-.streak-note{font-size:13px}
+.streak-note{font-size:var(--fs-ui)}
 .week-dots{display:flex;gap:8px;list-style:none;margin:0 0 8px;padding:0}
 .week-dots li{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface);color:var(--muted);font-size:13px;font-weight:600}
 .week-dots li.is-read{background:var(--pine);border-color:var(--pine);color:#fff}
@@ -743,7 +802,7 @@ input[type=file]{max-width:100%}
    no heavy libraries. The sibling agent's generated images
    (images/library-3d/) never arrived, so every cover here is
    built from the existing nature-v2 photos + the v2 palette
-   (ice blue + deep pine + warm stone/ivory) — no new files
+   (deep pine + warm stone/ivory + amber) — no new files
    needed. All motion is transform/opacity only (250–350ms,
    ease-out; the cover-open is 800ms), and the
    prefers-reduced-motion block at the end of this section
@@ -769,7 +828,7 @@ input[type=file]{max-width:100%}
 .shelf-book-cover.epub-cover{background-image:linear-gradient(180deg,rgba(14,42,34,.05) 30%,rgba(14,42,34,.8) 100%),var(--img-lake)}
 .shelf-book-cover::after{content:"SAVVY";position:absolute;top:10px;right:12px;font-family:var(--font-ui);font-size:11px;font-weight:700;letter-spacing:.14em;opacity:.85}
 .shelf-book-title{font-family:var(--font-display);font-size:18px;font-weight:700;line-height:1.25;margin:0 0 2px}
-.shelf-book-meta{font-size:12px;color:#D8E2D9;margin:0 0 10px}
+.shelf-book-meta{font-size:13px;color:#D8E2D9;margin:0 0 10px}
 .shelf-book .btn{position:relative;z-index:2}
 .shelf-book-back{transform:rotateY(180deg) translateZ(13px);background:var(--pine-deep)}
 .shelf-book-spine{left:0;top:0;bottom:0;width:26px;border-radius:2px 0 0 2px;background:linear-gradient(90deg,#0A1F19,#16382E 55%,#0A1F19);transform:rotateY(-90deg);transform-origin:left center;box-shadow:inset -2px 0 3px rgba(0,0,0,.35)}
@@ -860,7 +919,7 @@ body.dark .featured-grid.shelf-3d::after,body.dark .shelf-plank,body.dark .colle
   .shelf-row{gap:14px}
   .shelf-book{width:108px;height:152px}
   .shelf-book-title{font-size:14px}
-  .shelf-book-meta{font-size:11px;margin-bottom:6px}
+  .shelf-book-meta{font-size:12px;margin-bottom:6px}
   .shelf-book .btn{padding:0 10px;font-size:13px;min-height:36px;height:36px}
   .shelf-plank,.shelf-shadow{margin:0 -16px}
   .book-open-3d{width:170px;height:232px}
