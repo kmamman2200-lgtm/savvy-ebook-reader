@@ -467,14 +467,24 @@ body.dark .shelf-plank{box-shadow:0 12px 18px -8px rgba(0,0,0,.5)}
    ("covered"). 70 puts the toolbar — and the Aa popover inside its
    stacking context — above the header, still below the screenshot
    guard (120), toast (130) and book-open overlay (110). */
-.reader-toolbar{position:sticky;top:0;z-index:70;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:12px 14px;box-shadow:var(--shadow);transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease)}
+.reader-toolbar{position:sticky;top:0;z-index:70;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:12px 14px;box-shadow:var(--shadow);max-height:160px;transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease),max-height 250ms var(--ease),padding-top 250ms var(--ease),padding-bottom 250ms var(--ease),border-color 250ms var(--ease),box-shadow 250ms var(--ease)}
 /* FIX AGENT H (2026-12-02): the rule below used to say
    pointer-events:none here — the exact opposite of the agent-G fix
    further down (pointer-events:auto), which only won by source order.
    Two identical selectors saying opposite things is a live trap: any
    reorder silently re-covers the toolbar. The stale none is gone, so
    there is now ONE pointer-events value for the hidden bar. */
-.reader-toolbar.auto-hidden{opacity:0;transform:translateY(-8px);pointer-events:auto}
+/* TOP-SPACE (2026-12-03): a faded toolbar still occupied ~70px of
+   layout space (opacity 0 is invisible, not gone), so with the header
+   collapsed and the hero hidden the reader showed a ~136px blank
+   cream band above the stage. The hidden bar now collapses to a
+   10px hit-strip — still pointer-events:auto, so a tap or hover on
+   the strip reveals it instantly (see the :hover/:focus-within
+   restore in the agent-G section below, which also restores the
+   height/padding). The settings popover is closed by JS whenever
+   .auto-hidden is added, so overflow:hidden here can never clip it;
+   the :has() backstop below restores the full bar while it is open. */
+.reader-toolbar.auto-hidden{opacity:0;transform:translateY(-8px);pointer-events:auto;max-height:10px;padding-top:0;padding-bottom:0;overflow:hidden;border-color:transparent;box-shadow:none}
 .reader-toolbar:hover,.reader-toolbar:focus-within{opacity:1;transform:none;pointer-events:auto}
 /* ITEM 5 FIX: CSS backstop — while the Aa dialog is open the toolbar
    can never be visually hidden, even if .auto-hidden is somehow added
@@ -482,7 +492,7 @@ body.dark .shelf-plank{box-shadow:0 12px 18px -8px rgba(0,0,0,.5)}
    this only covers the visual side). The hidden bar stays hit-testable
    (pointer-events:auto above), so hover/focus and a tap on its strip
    reveal it before the click lands. */
-.reader-toolbar.auto-hidden:has(.settings-popover:not([hidden])){opacity:1;transform:none;pointer-events:auto}
+.reader-toolbar.auto-hidden:has(.settings-popover:not([hidden])){opacity:1;transform:none;pointer-events:auto;max-height:160px;padding:12px 14px;overflow:visible;border-color:var(--border);box-shadow:var(--shadow)}
 .toolbar-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}
 .reader-title{margin:0;font-size:1.5rem;flex:1;min-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Toolbar values a visitor must read — 15px semibold, body colour,
@@ -1369,9 +1379,11 @@ body.is-reading .reader-shell:not(.show-thumbs) #thumbStripWrap{display:none}
    through it. The :hover/:focus-within restore above could never
    fire while pointer-events was none; it can now. Same treatment
    for the floating pill (.nav-hidden, driven by the same idle
-   timer in reader.js / epub.js revealToolbar). */
-.reader-toolbar.auto-hidden{opacity:0;transform:translateY(-8px);pointer-events:auto}
-.reader-toolbar.auto-hidden:hover,.reader-toolbar.auto-hidden:focus-within{opacity:1;transform:none;pointer-events:auto}
+   timer in reader.js / epub.js revealToolbar). The collapse itself
+   (max-height:10px, no padding) lives on the base .auto-hidden rule
+   above — this section only restores it on hover/focus, so the two
+   rules can never drift apart again. */
+.reader-toolbar.auto-hidden:hover,.reader-toolbar.auto-hidden:focus-within{opacity:1;transform:none;pointer-events:auto;max-height:160px;padding:12px 14px;overflow:visible;border-color:var(--border);box-shadow:var(--shadow)}
 .float-nav{transition:opacity 250ms var(--ease),transform 250ms var(--ease)}
 .float-nav.nav-hidden{opacity:0;pointer-events:auto;transform:translateX(-50%) translateY(8px)}
 .float-nav.nav-hidden:hover,.float-nav.nav-hidden:focus-within{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -1426,3 +1438,34 @@ body.is-reading .reader-shell:not(.show-thumbs) #thumbStripWrap{display:none}
 .zoom-badge.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 @media (prefers-reduced-motion:reduce){.zoom-badge{transition:none}}
 @media(max-width:760px){body.is-reading{padding-bottom:0}}
+
+/* ============================================================
+   TOP-SPACE (2026-12-03) — "opore niche onk space loss hocche"
+   Measured on the user's own tab (1341x731, Original, 250% zoom,
+   chrome faded): 190px above the white sheet, 224px above the
+   first text line — 136px of it a BLANK cream band (container
+   padding 20px + the faded toolbar's ~70px still in flow + stage
+   margin/padding), then 54px of stage top chrome. The toolbar
+   collapse above removes the biggest chunk; these rules remove
+   the rest while a book is open. The page's own PDF margin (~34px
+   inside the PDF) is untouched — it is part of the book.
+   Bottom: the stage keeps its 56px bottom padding in a normal
+   window — that is the floating bar's reserve, so the bar can
+   never cover the last lines. In fullscreen the stage bottom
+   padding is already 0 and fitSpace() reserves the bar instead.
+   ============================================================ */
+/* While reading, the container's top padding and the stage's top
+   margin/padding shrink: the sheet starts ~30px below the viewport
+   top when the toolbar is faded (8px container + 10px reveal strip
+   + 12px stage padding), ~90px when the toolbar is shown — and the
+   toolbar is working chrome then, not waste. Fullscreen keeps its
+   own tighter rules (higher specificity wins there). */
+body.is-reading main.container{padding-top:8px}
+body.is-reading .reader-stage{margin-top:0;padding-top:12px}
+/* Fit buttons show which fit is active (reader.js syncFitButtons
+   sets aria-pressed; Fit page is the default, so it starts
+   pressed). Same filled-pine treatment as the Comfort preset's
+   active state. A pressed Fit page button visibly means "100% =
+   whole page on screen"; zooming in with Zoom + clears both, and
+   the zoom badge shows the % instead. */
+.settings-popover #fitWidthBtn[aria-pressed="true"],.settings-popover #fitHeightBtn[aria-pressed="true"]{background:var(--pine);color:#fff;border-color:var(--pine)}
