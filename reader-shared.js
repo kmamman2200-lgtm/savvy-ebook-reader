@@ -454,8 +454,12 @@
   // allowfullscreen, webview, Permissions-Policy, user setting):
   // document.fullscreenEnabled is false, or the browser refused with
   // a security error. 'unsupported' = the browser has no fullscreen
-  // API at all. Anything else (missing user gesture, a request racing
-  // an exit, a hiccup) is 'transient' and worth one retry.
+  // API at all. 'gesture' = the tap did not reach the browser as a
+  // user gesture (Chrome reports this as a TypeError, NOT a
+  // SecurityError — the old code misread it as 'transient' and
+  // retried a request that could never succeed from that tap).
+  // Anything else (a request racing an exit, a hiccup) is
+  // 'transient' and worth one retry.
   function fullscreenFailureKind(err) {
     if (err && err.kind) return err.kind;
     if (typeof document.fullscreenEnabled !== 'undefined' && document.fullscreenEnabled === false) return 'blocked';
@@ -463,23 +467,41 @@
     var msg = (err && err.message) || '';
     if (name === 'SecurityError' || name === 'NotAllowedError') return 'blocked';
     if (name === 'NotSupportedError' || /not supported|unsupported/i.test(msg)) return 'unsupported';
+    if (name === 'TypeError' && /user gesture|gesture|activation/i.test(msg)) return 'gesture';
     return 'transient';
   }
   // Plain words per kind: the status line says the cause and the next
   // step; the toast is the short version of the same. 'blocked' says
   // plainly that this tab/browser blocked it and to try a normal tab.
-  function fullscreenFailureText(kind) {
+  // FIX AGENT G (2026-12-02): the old transient text — "tap Fullscreen
+  // again" — was useless when tapping again failed the same way, and
+  // the real error (name + message) was thrown away before any human
+  // could see it. Now the status line ALWAYS carries the browser's own
+  // reason (when there is one), and no message tells the reader to
+  // "tap again" as the only remedy: F11 is named every time, and the
+  // failure is also logged to the console so the next inspection can
+  // read the exact error instead of guessing.
+  function fullscreenFailureText(kind, err) {
+    var detail = '';
+    if (err) {
+      var d = ((err.name || '') ? err.name + ': ' : '') + (err.message || '');
+      if (d) detail = ' (' + d.slice(0, 140) + ')';
+    }
     if (kind === 'blocked') return {
-      status: 'Fullscreen is blocked in this tab — this tab or browser does not allow fullscreen here. Open the reader directly in a normal browser tab and try again, or press F11 for a full-screen window.',
+      status: 'Fullscreen is blocked in this tab — this tab or browser does not allow fullscreen here.' + detail + ' Open the reader directly in a normal browser tab and try again, or press F11 for a full-screen window.',
       toast: 'Fullscreen is blocked in this tab. Try a normal browser tab, or press F11.'
     };
     if (kind === 'unsupported') return {
-      status: 'This browser does not support fullscreen for the reader. Press F11 for a full-screen window instead.',
+      status: 'This browser does not support fullscreen for the reader.' + detail + ' Press F11 for a full-screen window instead.',
       toast: 'This browser does not support fullscreen. Press F11 instead.'
     };
+    if (kind === 'gesture') return {
+      status: 'Fullscreen did not start — this tap did not reach the browser as a user gesture.' + detail + ' Tap the Fullscreen button directly (not through an overlay or a second tap), or press F11 for a full-screen window.',
+      toast: 'That tap was not counted as a user gesture. Tap Fullscreen directly, or press F11.'
+    };
     return {
-      status: 'Fullscreen did not start. Please tap Fullscreen again, or press F11 for a full-screen window.',
-      toast: 'Fullscreen did not start. Tap Fullscreen again, or press F11.'
+      status: 'Fullscreen did not start.' + detail + ' If it keeps failing, press F11 for a full-screen window.',
+      toast: 'Fullscreen did not start. Press F11 for a full-screen window.'
     };
   }
   function fullscreenError(message, kind) {
@@ -517,6 +539,185 @@
       var r = fn.call(document);
       return (r && typeof r.catch === 'function') ? r : Promise.resolve();
     } catch (e) { return Promise.reject(e); }
+  }
+  // ---- Fullscreen re-entry (fix agent G, 2026-12-02) -------------------
+  // The old toggle retried a failed request SYNCHRONOUSLY inside the
+  // promise .catch() and, on the second failure, showed a generic
+  // "tap again" toast. Three real defects, all fixed here:
+  //  1. Exit race: a request made while the previous fullscreen session
+  //     is still tearing down is refused. The shared listener below
+  //     records when the document last LEFT fullscreen; a request that
+  //     lands within 600ms of an exit waits out the remainder first
+  //     (still inside the ~5s transient-activation window, so the tap
+  //     still counts as the gesture).
+  //  2. No fallback element: if the shell itself is refused, the same
+  //     request on document.documentElement is tried once — the button
+  //     and the fullscreenchange handling work identically either way
+  //     (isFullscreen() reads document.fullscreenElement).
+  //  3. The transient retry ran immediately in the rejection microtask.
+  //     It now waits 150ms so the document state can settle, and a
+  //     gesture/blocked/unsupported failure is never retried at all —
+  //     retrying those can only fail the same way.
+  var lastFullscreenExitAt = 0;
+  ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(function (ev) {
+    document.addEventListener(ev, function () { if (!isFullscreen()) lastFullscreenExitAt = Date.now(); });
+  });
+  function requestFullscreenWithRetry(el, onFailure) {
+    if (!el) {
+      if (onFailure) onFailure(fullscreenError('no element', 'transient'), 'transient');
+      return;
+    }
+    function fail(err) {
+      var kind = fullscreenFailureKind(err);
+      try {
+        if (typeof console !== 'undefined' && console.warn) {
+          console.warn('[SAVVY fullscreen] request failed:', err && err.name, err && err.message);
+        }
+      } catch (e) {}
+      if (onFailure) onFailure(err, kind);
+    }
+    function tryEl(target, isFallback) {
+      return requestFullscreenEl(target).then(function () { return true; }, function (err) {
+        if (!isFallback && target !== document.documentElement) return tryEl(document.documentElement, true);
+        throw err;
+      });
+    }
+    function attempt() {
+      tryEl(el, false).then(null, function (err) {
+        if (fullscreenFailureKind(err) === 'transient') {
+          setTimeout(function () {
+            tryEl(el, false).then(null, function (err2) { fail(err2); });
+          }, 150);
+        } else fail(err);
+      });
+    }
+    var sinceExit = Date.now() - lastFullscreenExitAt;
+    if (lastFullscreenExitAt && sinceExit < 600) setTimeout(attempt, 600 - sinceExit);
+    else attempt();
+  }
+  // ---- Pinch-to-zoom (fix agent G, 2026-12-02) ------------------------
+  // A real two-finger pinch, built on Touch Events (not Pointer
+  // Events): with touch-action:pan-y the browser may take over a
+  // two-finger gesture for its own page pinch-zoom and fire
+  // pointercancel before the moves arrive, so the pointer-based turn
+  // handlers can never see a pinch. A non-passive touchmove handler
+  // that calls preventDefault() ONLY while two touches are down owns
+  // the gesture on iOS Safari and Chrome/Android; a single finger is
+  // never prevented, so scrolling, taps and text selection are
+  // untouched. While pinching, el.__savvyPinching is true and the
+  // page-turn handlers stand down — a pinch can never turn a page.
+  // Double-tap (two quick taps in one spot) is reported too; callers
+  // honour it only in the centre zone, so an edge double-tap still
+  // turns pages exactly as two single taps do.
+  // handlers: onPinchStart(), onPinch(ratio, prevRatio, centre),
+  // onPinchEnd(finalRatio), onDoubleTap(clientX, clientY).
+  function attachPinchZoom(el, handlers) {
+    if (!el || !handlers) return function () {};
+    var touches = {};
+    var startDist = 0, lastRatio = 1, pinching = false;
+    var lastTapAt = 0, lastTapX = 0, lastTapY = 0;
+    function dist() {
+      var ids = Object.keys(touches);
+      if (ids.length < 2) return 0;
+      var a = touches[ids[0]], b = touches[ids[1]];
+      var dx = a.x - b.x, dy = a.y - b.y;
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+    function centre() {
+      var ids = Object.keys(touches);
+      if (ids.length < 2) return null;
+      var a = touches[ids[0]], b = touches[ids[1]];
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    }
+    function onStart(e) {
+      for (var i = 0; i < e.changedTouches.length; i++) {
+        var t = e.changedTouches[i];
+        touches[t.identifier] = { x: t.clientX, y: t.clientY };
+      }
+      if (Object.keys(touches).length >= 2 && !pinching) {
+        pinching = true;
+        el.__savvyPinching = true;
+        lastTapAt = 0; // a pinch is not a tap: forget any earlier tap
+        startDist = dist(); lastRatio = 1;
+        if (handlers.onPinchStart) handlers.onPinchStart();
+      }
+    }
+    function onMove(e) {
+      for (var i = 0; i < e.changedTouches.length; i++) {
+        var t = e.changedTouches[i];
+        if (touches[t.identifier]) touches[t.identifier] = { x: t.clientX, y: t.clientY };
+      }
+      if (pinching && Object.keys(touches).length >= 2) {
+        e.preventDefault();
+        var d = dist();
+        if (startDist > 0 && d > 0) {
+          var ratio = d / startDist;
+          if (handlers.onPinch) handlers.onPinch(ratio, lastRatio, centre());
+          lastRatio = ratio;
+        }
+      }
+    }
+    function onEnd(e) {
+      var wasPinch = pinching;
+      var tap = null;
+      if (e.changedTouches.length === 1 && !pinching && Object.keys(touches).length === 1) tap = e.changedTouches[0];
+      for (var i = 0; i < e.changedTouches.length; i++) delete touches[e.changedTouches[i].identifier];
+      if (pinching && Object.keys(touches).length < 2) {
+        pinching = false;
+        el.__savvyPinching = false;
+        lastTapAt = 0; // the lifting finger is not a tap either
+        if (handlers.onPinchEnd) handlers.onPinchEnd(lastRatio);
+        lastRatio = 1; startDist = 0;
+      }
+      if (tap && !wasPinch) {
+        var now = Date.now();
+        var dx = tap.clientX - lastTapX, dy = tap.clientY - lastTapY;
+        if (now - lastTapAt < 350 && Math.abs(dx) < 40 && Math.abs(dy) < 40) {
+          lastTapAt = 0;
+          if (handlers.onDoubleTap) handlers.onDoubleTap(tap.clientX, tap.clientY);
+        } else { lastTapAt = now; lastTapX = tap.clientX; lastTapY = tap.clientY; }
+      }
+    }
+    el.addEventListener('touchstart', onStart, { passive: true });
+    el.addEventListener('touchmove', onMove, { passive: false });
+    el.addEventListener('touchend', onEnd, { passive: true });
+    el.addEventListener('touchcancel', onEnd, { passive: true });
+    return function detachPinch() {
+      try {
+        el.removeEventListener('touchstart', onStart);
+        el.removeEventListener('touchmove', onMove);
+        el.removeEventListener('touchend', onEnd);
+        el.removeEventListener('touchcancel', onEnd);
+      } catch (e) {}
+    };
+  }
+  // Ctrl+wheel (trackpad pinch sends ctrl+wheel): reader zoom instead
+  // of browser zoom. onZoomStep(dir) with dir +1 = zoom in, -1 = out.
+  function attachWheelZoom(el, onZoomStep) {
+    if (!el || !onZoomStep) return;
+    el.addEventListener('wheel', function (e) {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      onZoomStep(e.deltaY < 0 ? 1 : -1);
+    }, { passive: false });
+  }
+  // Small transient zoom readout ("125%", "Text 20px") — the pinch
+  // equivalent of the page pill. One badge per page, fades after
+  // ~900ms, pointer-transparent, role="status".
+  var zoomBadgeEl = null, zoomBadgeTimer = null;
+  function showZoomBadge(text) {
+    try {
+      if (!zoomBadgeEl) {
+        zoomBadgeEl = document.createElement('div');
+        zoomBadgeEl.className = 'zoom-badge';
+        zoomBadgeEl.setAttribute('role', 'status');
+        document.body.appendChild(zoomBadgeEl);
+      }
+      zoomBadgeEl.textContent = text;
+      zoomBadgeEl.classList.add('show');
+      clearTimeout(zoomBadgeTimer);
+      zoomBadgeTimer = setTimeout(function () { if (zoomBadgeEl) zoomBadgeEl.classList.remove('show'); }, 900);
+    } catch (e) {}
   }
   // ---- Slim toolbar: "Aa / Settings" popover (2026-12-02) --------------
   // One toggle button in the slim bar opens the popover that holds
@@ -566,6 +767,9 @@
     reducedMotion: reducedMotion, playTurnSound: playTurnSound,
     toast: showToast,
     isFullscreen: isFullscreen, requestFullscreenEl: requestFullscreenEl,
+    requestFullscreenWithRetry: requestFullscreenWithRetry,
+    attachPinchZoom: attachPinchZoom, attachWheelZoom: attachWheelZoom,
+    showZoomBadge: showZoomBadge,
     fullscreenFailureKind: fullscreenFailureKind,
     fullscreenFailureText: fullscreenFailureText,
     exitFullscreenDoc: exitFullscreenDoc,
