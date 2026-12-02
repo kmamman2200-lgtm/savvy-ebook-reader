@@ -1193,8 +1193,17 @@ body.dark .empty-drop:hover{background:#1E3A2E}
    theme. All motion is transform/opacity only and is killed
    under prefers-reduced-motion below.
    ============================================================ */
-.float-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:55;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;width:min(680px,calc(100vw - 16px));box-sizing:border-box;padding:8px 12px;background:#102B24;color:#F4F7F3;border:1px solid #2C4237;border-radius:999px;box-shadow:0 8px 24px rgba(10,31,25,.35)}
-.float-nav-btn{min-height:44px;min-width:44px;padding:6px 12px;border-radius:999px;border:1px solid rgba(244,247,243,.35);background:transparent;color:#F4F7F3;font:inherit;font-weight:700;cursor:pointer}
+/* Smaller + transparent floating bar (2026-12-03): the bar was too
+   bulky and too solid. Chrome shrunk around the 44px touch targets
+   (padding 8px→4px vertical, gaps tightened, pill/scrubber slimmer)
+   and the bar is now a translucent glass pill — pine at 78% opacity
+   + backdrop blur/saturate — so the book shows through. Readability:
+   ivory #F4F7F3 on rgba(16,43,36,.78) over a WHITE page blends to
+   ≈#45595A ≈ 6.9:1 (AA); over a dark page it is darker still
+   (≈13:1), and the blur keeps page text from bleeding through the
+   letters. Buttons/selects/inputs keep their 44px targets. */
+.float-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:55;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 8px;width:min(640px,calc(100vw - 16px));box-sizing:border-box;padding:4px 10px;background:rgba(16,43,36,.78);color:#F4F7F3;border:1px solid rgba(244,247,243,.22);border-radius:999px;box-shadow:0 6px 20px rgba(10,31,25,.30);-webkit-backdrop-filter:blur(10px) saturate(1.25);backdrop-filter:blur(10px) saturate(1.25)}
+.float-nav-btn{min-height:44px;min-width:44px;padding:4px 10px;border-radius:999px;border:1px solid rgba(244,247,243,.35);background:transparent;color:#F4F7F3;font:inherit;font-weight:700;cursor:pointer}
 /* Compact Prev/Next (2026-12-03): the floating bar's Prev/Next are
    chevron-only — the "‹ Prev" / "Next ›" words took too much room.
    The buttons stay 44×44px touch targets (no shrink below 44px);
@@ -1204,12 +1213,12 @@ body.dark .empty-drop:hover{background:#1E3A2E}
 .float-nav-btn.float-nav-chev{flex:0 0 auto;width:44px;padding:6px 0;font-size:24px;line-height:1}
 .float-nav-btn:hover{background:rgba(244,247,243,.14)}
 .float-nav-btn:focus-visible{outline:3px solid #E9C46A;outline-offset:2px}
-.float-pill{font-weight:700;font-size:15px;white-space:nowrap}
+.float-pill{font-weight:700;font-size:14px;white-space:nowrap}
 .float-scrub-wrap{position:relative;flex:1 1 160px;min-width:140px;display:flex;align-items:center}
-.float-scrub-wrap #pageScrub{width:100%;accent-color:#E9C46A;min-height:32px;cursor:pointer}
+.float-scrub-wrap #pageScrub{width:100%;accent-color:#E9C46A;min-height:28px;cursor:pointer}
 .float-bubble{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);background:#102B24;color:#F4F7F3;border:1px solid #E9C46A;border-radius:8px;padding:2px 8px;font-size:13px;font-weight:700;white-space:nowrap;pointer-events:none}
-.float-goto{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;white-space:nowrap}
-.float-goto input{width:64px;min-height:44px;border-radius:8px;border:1px solid #2C4237;padding:4px 8px;font:inherit;background:#FCFBF7;color:#202522}
+.float-goto{display:flex;align-items:center;gap:4px;font-size:14px;font-weight:600;white-space:nowrap}
+.float-goto input{width:56px;min-height:44px;border-radius:8px;border:1px solid #2C4237;padding:4px 6px;font:inherit;background:#FCFBF7;color:#202522}
 /* Transparent edge icons (refined 2026-12-02): light translucent
    chevrons hugging the page edges, never covering the text. Default
    state is clearly visible but light; after ~3.5s without pointer
@@ -1268,11 +1277,11 @@ body.dark .empty-drop:hover{background:#1E3A2E}
    transform/opacity only and is killed under
    prefers-reduced-motion below; taps keep working there.
    ============================================================ */
-.float-scrub-wrap #epubScrub{width:100%;accent-color:#E9C46A;min-height:32px;cursor:pointer}
+.float-scrub-wrap #epubScrub{width:100%;accent-color:#E9C46A;min-height:28px;cursor:pointer}
 /* "Go to chapter" select inside the dark floating bar: light field,
    dark text, 44px target, capped width so long chapter titles wrap
    the bar instead of overflowing a 360px phone. */
-.float-nav select{max-width:150px;min-height:44px;border-radius:8px;border:1px solid #2C4237;padding:4px 8px;font:inherit;font-size:14px;font-weight:600;background:#FCFBF7;color:#202522;cursor:pointer}
+.float-nav select{max-width:150px;min-height:44px;border-radius:8px;border:1px solid #2C4237;padding:4px 6px;font:inherit;font-size:14px;font-weight:600;background:#FCFBF7;color:#202522;cursor:pointer}
 .float-nav select:focus-visible{outline:3px solid #E9C46A;outline-offset:2px}
 /* Mode words inside the floating bar (Smart / Original / Flipbook).
    applyPrefs() already toggles .active + aria-pressed on every
