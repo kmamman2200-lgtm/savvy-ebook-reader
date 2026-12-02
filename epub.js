@@ -1,8 +1,9 @@
 // SAVVY Reader — EPUB, Phase 06: three reading modes (client-side, local file).
-// Uses ePub.js (CDN) + JSZip. Mode 1 Smart Reading: reflowable ePub.js
+// Uses ePub.js + JSZip, self-hosted under vendor/ (no CDN at runtime).
+// Mode 1 Smart Reading: reflowable ePub.js
 // rendition with font/theme controls (Bangla stays Unicode text, never images).
 // Mode 2 Original Page: paginated rendition preserving the EPUB's own styles,
-// spread view, zoom via rendition resize. Mode 3 Flipbook: the same rendition
+// spread view, real zoom in every mode (see zoomBy / applyRenditionStyles).
 // with a realistic page-turn animation + gestures/keys/sound (off by default).
 // C4: the turning leaf is populated from real snapshots of the rendition
 // (SVG foreignObject capture of each visible iframe page to canvas) —
@@ -14,6 +15,7 @@ var prefs = S.loadPrefs();
 var book = null, rendition = null, currentBookId = 'sample', currentBookName = 'Sample book';
 var mode = prefs.mode || 'smart';
 var tocItems = [];
+var tocFlat = []; // every TOC entry, nested sub-chapters included, in reading order
 var flipBusy = false;
 var scrubbing = false; // page scrubber is being dragged — updateProgressUI must not fight it
 var gestureTurnAt = 0; // echo guard: the click after a gesture turn is ignored
@@ -111,6 +113,7 @@ function applyPrefs() {
   document.body.classList.toggle('dark', prefs.theme === 'dark');
   var sel = $('themeSelect'); if (sel) sel.value = prefs.theme;
   var fs = $('fontSizeVal'); if (fs) fs.textContent = prefs.fontSize + 'px';
+  var zv = $('zoomVal'); if (zv) zv.textContent = zoomPct() + '%';
   var lh = $('lineHeightVal'); if (lh) lh.textContent = prefs.lineHeight.toFixed(1);
   var mg = $('marginVal'); if (mg) mg.textContent = prefs.margins + 'px';
   var snd = $('soundToggle'); if (snd) snd.checked = !!prefs.sound;
@@ -122,13 +125,137 @@ function applyPrefs() {
   document.querySelectorAll('[data-preset]').forEach(function (b) {
     b.setAttribute('aria-pressed', b.dataset.preset === activePreset ? 'true' : 'false');
   });
+  // Dead-slider honesty (audit fix #7): font size, font, line height,
+  // margins and the comfort presets only change Smart Reading —
+  // Original and Flipbook keep the EPUB's own layout, so there is
+  // nothing for them to change. In those modes the controls are
+  // disabled with a plain note, never left looking live.
+  var textSmartOnly = (mode !== 'smart');
+  ['fontMinus', 'fontPlus', 'fontSelect', 'lineHeightRange', 'marginRange'].forEach(function (id) {
+    var el = $(id); if (el) el.disabled = textSmartOnly;
+  });
+  document.querySelectorAll('[data-preset]').forEach(function (b) { b.disabled = textSmartOnly; });
+  var tn = $('textSettingsNote'); if (tn) tn.hidden = !textSmartOnly;
   S.savePrefs(prefs);
   applyRenditionStyles();
 }
 function fontFamily() {
   return prefs.font === 'sans'
-    ? '"Noto Sans Bengali","Hind Siliguri",system-ui,sans-serif'
-    : '"Noto Serif Bengali",Georgia,serif';
+    ? '"Kalpurush","Noto Sans Bengali","Hind Siliguri",system-ui,sans-serif'
+    : '"Kalpurush","Noto Serif Bengali",Georgia,serif';
+}
+// ---- KALPURUSH BANGLA FONT (2026-12-02, fix agent F) ----------------
+// ROOT CAUSE (verified): an EPUB renders inside an ePub.js iframe, and
+// the parent page's Google Fonts <link> (Noto Serif/Sans Bengali,
+// epub.html:21-23) never reaches that iframe document — ePub.js only
+// overrides the font-family NAME (fontFamily() above), it never loads
+// the font file itself. So "Noto Serif Bengali" did not exist inside
+// the iframe and text fell back to Georgia/serif, which cannot shape
+// Bengali conjuncts (jukto akkhor) — they break or show as boxes. PDF
+// Smart Reading was fine because it renders in the main document,
+// where the Google Fonts link does apply. The sample EPUB itself
+// embeds NO font (verified: test-books/vocab-savvy-sample.epub has no
+// .ttf/.otf/.woff) and its CSS asks for Georgia, "Noto Serif Bengali"
+// (OEBPS/style.css) — both unavailable/unshaping inside the iframe.
+// FIX: self-host Kalpurush (fonts/kalpurush.ttf — free/open font, see
+// README; the file was uploaded by the user, not downloaded) and inject
+// an @font-face INTO every chapter document via the content hook in
+// loadEpub(), so the font really loads inside the iframe. The same
+// file is cached by the service worker (sw.js), so it works offline.
+// NOTE: the @font-face URL must be ABSOLUTE — a chapter document lives
+// at a blob: URL, so a relative 'fonts/...' path would resolve against
+// the blob and 404. document.baseURI (epub.html) gives the right base
+// on localhost AND on GitHub Pages (/savvy-ebook-reader/ subpath).
+var KALPURUSH_URL = (function () {
+  try { return new URL('fonts/kalpurush.ttf', document.baseURI).href; }
+  catch (e) { return 'fonts/kalpurush.ttf'; }
+})();
+function kalpurushFaceCSS(family, url) {
+  return "@font-face{font-family:'" + family + "';font-style:normal;font-weight:400;font-display:swap;src:url('" + url + "') format('truetype');}"
+    + "@font-face{font-family:'" + family + "';font-style:normal;font-weight:700;font-display:swap;src:url('" + url + "') format('truetype');}";
+}
+// Does this chapter document already define its own @font-face for a
+// family (i.e. the publisher embedded that font)? If so we must NOT
+// alias that name to Kalpurush — the book's own font wins.
+function docHasFontFace(doc, family) {
+  try {
+    var faces = doc && doc.fonts;
+    if (!faces || !faces.forEach) return false;
+    var found = false;
+    faces.forEach(function (f) { if (f && f.family === family) found = true; });
+    return found;
+  } catch (e) { return false; }
+}
+// Inject the Kalpurush @font-face rules into one chapter document.
+// Always defines 'Kalpurush'; also aliases 'Noto Serif Bengali' /
+// 'Noto Sans Bengali' to the same file ONLY when the book has no
+// embedded face under that name — so an EPUB whose own CSS asks for
+// Noto (like the Vocab Savvy sample) gets proper Bengali shaping in
+// Original Page / Flipbook too, while a book that embeds its own font
+// keeps it. One <style> per document (id-guarded); the content hook
+// in loadEpub() runs this for every chapter as it loads.
+function ensureKalpurushFont(contents) {
+  try {
+    var doc = contents && contents.document;
+    if (!doc || doc.getElementById('savvy-kalpurush-font')) return;
+    var css = kalpurushFaceCSS('Kalpurush', KALPURUSH_URL);
+    if (!docHasFontFace(doc, 'Noto Serif Bengali')) css += kalpurushFaceCSS('Noto Serif Bengali', KALPURUSH_URL);
+    if (!docHasFontFace(doc, 'Noto Sans Bengali')) css += kalpurushFaceCSS('Noto Sans Bengali', KALPURUSH_URL);
+    var st = doc.createElement('style');
+    st.id = 'savvy-kalpurush-font';
+    st.textContent = css;
+    (doc.head || doc.documentElement).appendChild(st);
+  } catch (e) {}
+}
+// ---- EPUB ZOOM (agent A, 2026-12-02; audit fix #4) --------------------
+// The old zoom was dead outside Smart Reading: zoomIn only called
+// rendition.resize() (same size — no visible change) and zoomOut did
+// nothing at all. Zoom is now a real persisted state, prefs.zoomPct
+// (50–200%, step 10, default 100), and it changes the RENDERED size in
+// every mode:
+//  - Smart: the effective font size is base fontSize × zoom, applied via
+//    rendition.themes.fontSize(px) — the same ePub.js mechanism the A−/A+
+//    buttons already use.
+//  - Original / Flipbook: rendition.themes.fontSize(zoom + '%') sets the
+//    chapter body's font-size (ePub.js 0.3.93 applies it as an inline
+//    style on each chapter document's body, and re-applies it to every
+//    chapter as it loads), so em-based publisher text scales; plus a
+//    per-document root rule (html { font-size: zoom% !important }) so
+//    rem-based publisher text scales too. A final rendition.resize()
+//    re-flows / re-paginates at the new size. At 100% both paths are
+//    exactly the old rendering (18px Smart, '100%' Original).
+// Honest limit: publisher CSS that sets fixed px sizes on inner elements
+// (not inherited from body/root) does not scale — no reading app can
+// scale those without rewriting the book's CSS.
+function zoomPct() { return prefs.zoomPct || 100; }
+function effectiveFontSize() {
+  return Math.max(12, Math.min(40, Math.round(prefs.fontSize * zoomPct() / 100)));
+}
+// (Re)create the root zoom rule inside one chapter document.
+function ensureZoomStyle(contents) {
+  try {
+    var doc = contents && contents.document;
+    if (!doc) return;
+    var st = doc.getElementById('savvy-zoom-style');
+    if (!st) {
+      st = doc.createElement('style');
+      st.id = 'savvy-zoom-style';
+      (doc.head || doc.documentElement).appendChild(st);
+    }
+    st.textContent = 'html{font-size:' + zoomPct() + '% !important}';
+  } catch (e) {}
+}
+// Refresh the root zoom rule in every chapter document currently shown.
+function applyZoomRootStyle() {
+  try { currentContents().forEach(function (c) { ensureZoomStyle(c); }); } catch (e) {}
+}
+function zoomBy(delta) {
+  prefs.zoomPct = Math.max(50, Math.min(200, zoomPct() + delta));
+  applyPrefs(); // saves prefs, updates the % label, re-applies rendition styles
+  applyZoomRootStyle();
+  // Re-flow / re-paginate at the new size; the current place is kept
+  // (rendition.resize re-lays out in place, it does not jump chapters).
+  try { if (rendition) rendition.resize(); } catch (e) {}
 }
 function applyRenditionStyles() {
   if (!rendition) return;
@@ -136,18 +263,26 @@ function applyRenditionStyles() {
     rendition.themes.register('savvy', THEMES[prefs.theme] || THEMES.light);
     rendition.themes.select('savvy');
     if (mode === 'smart') {
-      rendition.themes.fontSize(prefs.fontSize + 'px');
+      rendition.themes.fontSize(effectiveFontSize() + 'px');
       rendition.themes.override('font-family', fontFamily(), true);
       // Belt and braces: the serif must land on the chapter body itself
       // in Smart Reading, not only on the rendition's default rule.
-      rendition.themes.override('body', { 'font-family': fontFamily() }, true);
+      // Margins are real here too (audit fix #7 — the slider used to do
+      // nothing even in Smart): the margin becomes body padding, so the
+      // text column narrows/widens as the reader drags. One combined
+      // 'body' override — a second call for the same selector would
+      // replace the first.
+      rendition.themes.override('body', { 'font-family': fontFamily(), 'padding-left': prefs.margins + 'px', 'padding-right': prefs.margins + 'px' }, true);
       rendition.themes.override('line-height', String(prefs.lineHeight), true);
       rendition.themes.override('p', { 'margin-bottom': prefs.paraSpacing + 'px' }, true);
     } else {
-      // Original Page mode: keep the EPUB's own fonts/sizes; only theme bg.
-      rendition.themes.fontSize('100%');
+      // Original Page / Flipbook: keep the EPUB's own fonts, scaled by
+      // the zoom percent (see zoomBy above) — at 100% this is the old '100%'.
+      rendition.themes.fontSize(zoomPct() + '%');
     }
   } catch (e) {}
+  // Root zoom rule for rem-based publisher text, in live chapters.
+  applyZoomRootStyle();
   // Drop cap / chapter ornament live or die with Smart Reading.
   try { currentContents().forEach(function (c) { applySmartClass(c); }); } catch (e) {}
 }
@@ -196,7 +331,7 @@ function progressPercent(loc) {
   } catch (e) {}
   if (pct === null) {
     var ci = chapterIndexNum(loc.start.href);
-    var total = tocItems.length || 1;
+    var total = tocFlat.length || 1;
     if (ci >= 0) {
       var d = loc.start.displayed || {};
       var within = 0;
@@ -250,9 +385,9 @@ function scrubGo(pct) {
     }
   } catch (e) {}
   // No locations (yet): jump by chapter fraction instead.
-  if (tocItems.length) {
-    var i = Math.max(0, Math.min(tocItems.length - 1, Math.floor(pct / 100 * tocItems.length)));
-    var t = tocItems[i];
+  if (tocFlat.length) {
+    var i = Math.max(0, Math.min(tocFlat.length - 1, Math.floor(pct / 100 * tocFlat.length)));
+    var t = tocFlat[i];
     if (t && t.href) rendition.display(t.href);
   }
 }
@@ -268,13 +403,39 @@ function updateBookmarkMark() {
   if (mark) mark.hidden = !has;
   if (btn) btn.setAttribute('aria-pressed', has ? 'true' : 'false');
 }
+// ---- AUDIT FIX 7: nested TOC -------------------------------------------
+// ePub.js navigation.toc is a TREE: top-level chapters carry their
+// sub-chapters in `subitems`, and the old renderTOC only mapped the top
+// level — every nested sub-chapter was silently dropped. flattenToc
+// walks the tree depth-first (document order) and stamps each entry
+// with its flat index (_flat) and depth (_depth, 0 = top level), so the
+// TOC, the chapter selects, chapter numbering and progress all see the
+// same full list, while renderTOC below keeps the hierarchy visible
+// with real nested <ul> lists (indented by the existing #tocList CSS).
+function flattenToc(items, out, depth) {
+  out = out || [];
+  (items || []).forEach(function (t) {
+    if (!t) return;
+    t._flat = out.length;
+    t._depth = depth || 0;
+    out.push(t);
+    if (t.subitems && t.subitems.length) flattenToc(t.subitems, out, (depth || 0) + 1);
+  });
+  return out;
+}
 function chapterIndexNum(href) {
   if (!href) return -1;
-  return tocItems.findIndex(function (t) { return href && t.href && href.indexOf(t.href.split('#')[0]) >= 0; });
+  // Exact match first (same file + same #anchor): that is how a nested
+  // sub-chapter is told apart from its parent, since both usually share
+  // one file. Fall back to the old base-file match when the location
+  // carries no anchor.
+  var i = tocFlat.findIndex(function (t) { return t.href && t.href === href; });
+  if (i >= 0) return i;
+  return tocFlat.findIndex(function (t) { return href && t.href && href.indexOf(t.href.split('#')[0]) >= 0; });
 }
 function chapterIndex(href) {
   var i = chapterIndexNum(href);
-  return i >= 0 ? (i + 1) + ' of ' + tocItems.length : '—';
+  return i >= 0 ? (i + 1) + ' of ' + tocFlat.length : '—';
 }
 function renderSideLists() {
   var bm = S.loadList(currentBookId, 'bookmarks');
@@ -297,26 +458,39 @@ function renderSideLists() {
 }
 function renderTOC() {
   var el = $('tocList'); if (!el) return;
-  if (!tocItems.length) { el.innerHTML = '<li class="muted">This EPUB has no table of contents.</li>'; return; }
-  el.innerHTML = '<ul>' + tocItems.map(function (t, i) {
-    return '<li><button class="toc-item" data-toc="' + i + '">' + S.escapeHtml(t.label || 'Chapter ' + (i + 1)) + '</button></li>';
-  }).join('') + '</ul>';
+  if (!tocFlat.length) { el.innerHTML = '<li class="muted">This EPUB has no table of contents.</li>'; return; }
+  // Recursive walk: sub-chapters appear nested under their parent
+  // (indented by the existing #tocList ul ul CSS), each jumping to its
+  // own href. data-toc is the FLAT index, so a nested entry and a
+  // top-level entry resolve through the same list.
+  function walk(items) {
+    return '<ul>' + items.map(function (t) {
+      var label = S.escapeHtml(t.label || 'Chapter ' + ((t._flat || 0) + 1));
+      var sub = (t.subitems && t.subitems.length) ? walk(t.subitems) : '';
+      return '<li><button class="toc-item" data-toc="' + t._flat + '">' + label + '</button>' + sub + '</li>';
+    }).join('') + '</ul>';
+  }
+  el.innerHTML = walk(tocItems);
   el.querySelectorAll('[data-toc]').forEach(function (b) {
     b.addEventListener('click', function () {
-      var t = tocItems[+b.dataset.toc];
+      var t = tocFlat[+b.dataset.toc];
       if (t && t.href) rendition.display(t.href);
       closePanels();
     });
   });
+  // Chapter selects list every entry, sub-chapters indented with a
+  // dash per depth level so the hierarchy reads in a flat <select>.
+  function chapterOptions() {
+    return tocFlat.map(function (t) {
+      var indent = t._depth ? new Array(t._depth + 1).join('— ') : '';
+      return '<option value="' + t._flat + '">' + S.escapeHtml(indent + (t.label || 'Chapter ' + (t._flat + 1))) + '</option>';
+    }).join('');
+  }
   var go = $('chapterSelect');
-  if (go) go.innerHTML = tocItems.map(function (t, i) {
-    return '<option value="' + i + '">' + S.escapeHtml(t.label || 'Chapter ' + (i + 1)) + '</option>';
-  }).join('');
+  if (go) go.innerHTML = chapterOptions();
   // Same chapter list in the floating bar's "Go to chapter" control.
   var go2 = $('epubGoChapter');
-  if (go2) go2.innerHTML = '<option value="">—</option>' + tocItems.map(function (t, i) {
-    return '<option value="' + i + '">' + S.escapeHtml(t.label || 'Chapter ' + (i + 1)) + '</option>';
-  }).join('');
+  if (go2) go2.innerHTML = '<option value="">—</option>' + chapterOptions();
 }
 
 // ---- EPUB loading ---------------------------------------------------------
@@ -350,7 +524,7 @@ async function loadEpub(data, name, id, seq) {
     // Throw (not a silent return): the callers re-enable the sample
     // button / show a retryable message on error, and a silent return
     // would leave the button stuck on "Opening the free sample…".
-    throw new Error('EPUB library (ePub.js) could not load — check your internet connection and reload. The file itself was not sent anywhere.');
+    throw new Error('EPUB library (ePub.js) could not load — please reload the page. The file itself was not sent anywhere.');
   }
   status('Opening ' + displayName(name) + '…');
   if (rendition) { try { rendition.destroy(); } catch (e) {} }
@@ -375,6 +549,8 @@ async function loadEpub(data, name, id, seq) {
             (doc.head || doc.documentElement).appendChild(st);
           }
         } catch (e) {}
+        ensureKalpurushFont(contents); // Kalpurush @font-face INSIDE the iframe (fix agent F) — the parent page's Google Fonts link never reaches here
+        ensureZoomStyle(contents); // root zoom rule for rem-based text
         applySmartClass(contents);
       });
     }
@@ -395,13 +571,36 @@ async function loadEpub(data, name, id, seq) {
     var text = contents.window.getSelection().toString().trim();
     if (text) window.__epubSelection = { cfi: cfiRange, text: text };
   });
-  // book.ready resolves once ePub.js has parsed the package (the CDN
-  // library + the service worker are both on this path, so a stalled
-  // load becomes a retryable timeout, never a frozen "Opening …").
+  // book.ready resolves once ePub.js has parsed the package (the
+  // self-hosted library + the service worker are both on this path, so a
+  // stalled load becomes a retryable timeout, never a frozen "Opening …").
   await withTimeout(book.ready, OPEN_STEP_TIMEOUT_MS, 'Opening ' + displayName(name));
   if (seq !== openSeq) return; // superseded by a newer open — stop touching the UI
   setHasBook(true); // the book really opened: hide the empty state.
   tocItems = (book.navigation && book.navigation.toc) || [];
+  tocFlat = flattenToc(tocItems, []);
+  // AUDIT FIX 8: the reading area's lang comes from THIS book — its
+  // dc:language metadata first, else a sample of its own first-chapter
+  // text. Never a hardcoded 'bn': an English book must not be read
+  // aloud with Bangla pronunciation rules. Unknown stays unset
+  // (applyBookLang removes the attribute; the page's lang="en" wins).
+  try {
+    var metaLang = book.package && book.package.metadata ? book.package.metadata.language : null;
+    var bookLang = S.normalizeLangCode ? S.normalizeLangCode(metaLang) : null;
+    if (!bookLang) {
+      try {
+        var firstItem = book.spine && book.spine.spineItems && book.spine.spineItems[0];
+        if (firstItem) {
+          await firstItem.load(book.load.bind(book));
+          var firstDoc = firstItem.document;
+          var firstText = firstDoc && firstDoc.body ? (firstDoc.body.textContent || '') : '';
+          firstItem.unload();
+          bookLang = S.detectBookLang ? S.detectBookLang(firstText) : null;
+        }
+      } catch (e2) {}
+    }
+    if (S.applyBookLang) S.applyBookLang($('epubViewer'), bookLang);
+  } catch (e) {}
   renderTOC(); renderSideLists();
   try { await withTimeout(book.locations.generate(150), OPEN_STEP_TIMEOUT_MS, 'Preparing the progress bar'); } catch (e) {}
   // 150 (not 600): see progressPercent() — 600-char breaks gave the
@@ -804,9 +1003,108 @@ function attachEpubGestures(contents) {
     else if (e.key === 'Escape') { closePanels(); if (S.isFullscreen()) S.exitFullscreenDoc().catch(function () {}); }
   });
 }
+// ---- In-book search: land ON the match (audit fix #6) -----------------
+// Results used to jump to the chapter start (item.cfiBase) — the match
+// itself was never shown. Now the scan builds a DOM Range around the
+// first match in each chapter (findTextRange, whitespace-collapsed so a
+// match spanning a line break still lands) and turns it into a precise
+// CFI with the chapter's cfiFromRange (ePub.js 0.3.93 — verified in the
+// shipped library build), so rendition.display lands on the match
+// location inside the chapter, not the chapter start. The match is then
+// highlighted with a temporary amber annotation (not a saved highlight —
+// removed on the next search jump). The panel shows the real result
+// count, says honestly when the 20-result cap cut the scan short, and
+// offers previous/next match. If the precise CFI ever fails to display,
+// the jump falls back to the chapter start — the old behaviour —
+// rather than stranding the reader.
+var searchState = { results: [], index: -1, query: '', capped: false };
+var lastSearchCfi = null;
+function updateSearchCount() {
+  var c = $('searchCount'), row = $('searchNavRow');
+  var n = searchState.results.length;
+  if (row) row.hidden = n === 0;
+  var prev = $('searchPrevBtn'), next = $('searchNextBtn');
+  if (prev) prev.disabled = n === 0;
+  if (next) next.disabled = n === 0;
+  if (!c) return;
+  if (!searchState.query) { c.textContent = ''; return; }
+  if (!n) { c.textContent = 'No matches for "' + searchState.query + '" in this book.'; return; }
+  var pos = searchState.index >= 0
+    ? 'Match ' + (searchState.index + 1) + ' of ' + n
+    : n + ' match' + (n === 1 ? '' : 'es');
+  c.textContent = pos + (searchState.capped ? ' (showing the first 20 — narrow your search to see more)' : '');
+}
+function clearSearchAnnotation() {
+  if (lastSearchCfi && rendition) {
+    try { rendition.annotations.remove(lastSearchCfi, 'highlight'); } catch (e) {}
+  }
+  lastSearchCfi = null;
+}
+function jumpToSearchMatch(i) {
+  var list = searchState.results;
+  if (!list.length || !rendition) return;
+  searchState.index = ((i % list.length) + list.length) % list.length;
+  var r = list[searchState.index];
+  updateSearchCount();
+  closePanels();
+  showSearchMatch(r);
+}
+async function showSearchMatch(r) {
+  if (!r || !rendition) return;
+  clearSearchAnnotation();
+  try {
+    await rendition.display(r.cfi);
+    try {
+      rendition.annotations.highlight(r.cfi, {}, function () {}, 'search-hit', { fill: '#FFB020', 'fill-opacity': '0.45' });
+      lastSearchCfi = r.cfi;
+    } catch (e) {}
+  } catch (e) {
+    try { await rendition.display(r.chapterCfi); } catch (e2) {}
+  }
+}
+// Find the first occurrence of needle in a chapter document and return
+// a DOM Range around it (or null). Same whitespace-collapsed matching
+// the PDF Smart highlight uses.
+function findTextRange(doc, needle) {
+  try {
+    if (!doc || !doc.body) return null;
+    var walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT, null);
+    var nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    if (!nodes.length) return null;
+    var full = nodes.map(function (n) { return n.nodeValue; }).join('');
+    var norm = '', map = [];
+    for (var i = 0; i < full.length; i++) {
+      var ch = full[i];
+      if (/\s/.test(ch)) { if (!norm || norm[norm.length - 1] !== ' ') { norm += ' '; map.push(i); } }
+      else { norm += ch; map.push(i); }
+    }
+    var want = String(needle || '').replace(/\s+/g, ' ').trim();
+    if (!want) return null;
+    var at = norm.toLowerCase().indexOf(want.toLowerCase());
+    if (at < 0) return null;
+    var startOrig = map[at], endOrig = map[at + want.length - 1] + 1;
+    var pos = 0, startNode = null, startOff = 0, endNode = null, endOff = 0;
+    for (var j = 0; j < nodes.length; j++) {
+      var len = nodes[j].nodeValue.length;
+      if (startNode === null && startOrig >= pos && startOrig < pos + len) { startNode = nodes[j]; startOff = startOrig - pos; }
+      if (endOrig > pos && endOrig <= pos + len) { endNode = nodes[j]; endOff = endOrig - pos; }
+      pos += len;
+    }
+    if (!startNode || !endNode) return null;
+    var range = doc.createRange();
+    range.setStart(startNode, startOff);
+    range.setEnd(endNode, endOff);
+    return range;
+  } catch (e) { return null; }
+}
 async function doSearch(q) {
   var box = $('searchResults'); if (!box || !book) return;
-  q = (q || '').trim(); if (!q) { box.innerHTML = '<li class="muted">Type a word or phrase to search this book.</li>'; return; }
+  q = (q || '').trim();
+  searchState = { results: [], index: -1, query: q, capped: false };
+  clearSearchAnnotation();
+  updateSearchCount();
+  if (!q) { box.innerHTML = '<li class="muted">Type a word or phrase to search this book.</li>'; return; }
   box.innerHTML = '<li class="muted">Searching all chapters…</li>';
   var needle = q.toLowerCase(), found = [];
   try {
@@ -819,24 +1117,26 @@ async function doSearch(q) {
         var text = doc && doc.body ? doc.body.textContent || '' : '';
         var idx = text.toLowerCase().indexOf(needle);
         if (idx >= 0) {
-          var label = (tocItems.find(function (t) { return t.href && item.href && item.href.indexOf(t.href.split('#')[0]) >= 0; }) || {}).label || ('Chapter ' + (i + 1));
-          found.push({ cfi: item.cfiBase, label: label, snippet: text.slice(Math.max(0, idx - 40), idx + 80).replace(/\s+/g, ' ') });
+          var range = findTextRange(doc, q);
+          var matchCfi = null;
+          try { if (range && typeof item.cfiFromRange === 'function') matchCfi = item.cfiFromRange(range); } catch (e) {}
+          var label = (tocFlat.find(function (t) { return t.href && item.href && item.href.indexOf(t.href.split('#')[0]) >= 0; }) || {}).label || ('Chapter ' + (i + 1));
+          found.push({ cfi: matchCfi || item.cfiBase, chapterCfi: item.cfiBase, label: label, snippet: text.slice(Math.max(0, idx - 40), idx + 80).replace(/\s+/g, ' ') });
         }
         item.unload();
       } catch (e) {}
       if (i % 3 === 0) await new Promise(function (r) { setTimeout(r, 0); });
     }
+    searchState.capped = found.length >= 20 && i < items.length;
   } catch (e) {}
+  searchState.results = found;
   box.innerHTML = found.length ? found.map(function (f, i) {
     return '<li><button data-search="' + i + '">' + S.escapeHtml(f.label) + ' — ' + S.escapeHtml(f.snippet) + '</button></li>';
-  }).join('') : '<li class="muted">No matches for “' + S.escapeHtml(q) + '” in this book.</li>';
+  }).join('') : '<li class="muted">No matches for "' + S.escapeHtml(q) + '" in this book.</li>';
   box.querySelectorAll('[data-search]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      var f = found[+b.dataset.search];
-      if (f && f.cfi) rendition.display(f.cfi);
-      closePanels();
-    });
+    b.addEventListener('click', function () { jumpToSearchMatch(+b.dataset.search); });
   });
+  updateSearchCount();
 }
 var searchTimer = null;
 var idleTimer = null;
@@ -978,7 +1278,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // Initial reading-mode class on the stage (Smart Reading's narrow
   // column / Flipbook's viewport frame) — setMode() refreshes it later.
   var stage0 = $('readerStage'); if (stage0) stage0.classList.add('mode-' + mode);
-  if (typeof ePub === 'undefined') status('EPUB library (ePub.js) could not load from the CDN — check your internet connection and reload. Nothing was uploaded.');
+  if (typeof ePub === 'undefined') status('EPUB library (ePub.js) could not load — please reload the page. Nothing was uploaded.');
   var params = new URLSearchParams(location.search);
   var bookId = params.get('book');
   if (bookId) {
@@ -1135,12 +1435,12 @@ document.addEventListener('DOMContentLoaded', function () {
   var egc = $('epubGoChapter');
   if (egc) egc.addEventListener('change', function () {
     if (egc.value === '' || !rendition) return;
-    var t = tocItems[+egc.value];
+    var t = tocFlat[+egc.value];
     if (t && t.href) rendition.display(t.href);
   });
   armChevronIdle();
-  $('zoomIn').onclick = function () { if (mode === 'smart') { prefs.fontSize = Math.min(prefs.fontSize + 2, 28); applyPrefs(); } else if (rendition) { rendition.resize(); } };
-  $('zoomOut').onclick = function () { if (mode === 'smart') { prefs.fontSize = Math.max(prefs.fontSize - 2, 14); applyPrefs(); } };
+  $('zoomIn').onclick = function () { zoomBy(10); };
+  $('zoomOut').onclick = function () { zoomBy(-10); };
   var fsBtn = $('fullscreenBtn'); if (fsBtn) { fsBtn.onclick = toggleFullscreen; fsBtn.setAttribute('aria-pressed', 'false'); }
   ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(function (ev) { document.addEventListener(ev, onFullscreenChange); });
   // Slim toolbar (2026-12-02): the duplicate Theme button is gone —
@@ -1187,7 +1487,7 @@ document.addEventListener('DOMContentLoaded', function () {
     list.push({ cfi: cfi, label: 'Chapter ' + chapterIndex(loc.start.href) + ' — ' + (loc.start.displayedPage || ''), at: Date.now() });
     S.saveList(currentBookId, 'bookmarks', list); renderSideLists(); status('Bookmarked. You will resume here next time.'); S.toast('Bookmarked. You will resume here next time.', 'success');
   };
-  var cs = $('chapterSelect'); if (cs) cs.addEventListener('change', function () { var t = tocItems[+cs.value]; if (t && t.href) rendition.display(t.href); });
+  var cs = $('chapterSelect'); if (cs) cs.addEventListener('change', function () { var t = tocFlat[+cs.value]; if (t && t.href) rendition.display(t.href); });
   var hlBtn = $('highlightBtn'); if (hlBtn) hlBtn.onclick = function () {
     var sel = window.__epubSelection;
     if (!sel || !sel.text) { status('Select some text in Smart Reading first, then tap Highlight.'); return; }
@@ -1213,6 +1513,8 @@ document.addEventListener('DOMContentLoaded', function () {
     var nd = e.target.closest('[data-note-del]'); if (nd) { var l3 = S.loadList(currentBookId, 'notes'); l3.splice(+nd.dataset.noteDel, 1); S.saveList(currentBookId, 'notes', l3); renderSideLists(); return; }
   });
   var si = $('searchInput'); if (si) si.addEventListener('input', function () { clearTimeout(searchTimer); searchTimer = setTimeout(function () { doSearch(si.value); }, 350); });
+  var spb = $('searchPrevBtn'); if (spb) spb.onclick = function () { jumpToSearchMatch(searchState.index - 1); };
+  var snb = $('searchNextBtn'); if (snb) snb.onclick = function () { jumpToSearchMatch(searchState.index + 1); };
   var flipStage = $('flipStage');
   if (flipStage) {
     flipStage.addEventListener('click', function (e) {
