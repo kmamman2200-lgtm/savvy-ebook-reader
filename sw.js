@@ -9,7 +9,7 @@
 // The fetch handler NEVER serves index.html for a failed .js request:
 // a failed script gets an empty 504 JavaScript response instead, and
 // only a failed navigation falls back to index.html.
-const CACHE = 'savvy-reader-v20'; // v20: fonts/kalpurush.ttf joins the shell (fix agent F — self-hosted Bangla font, so EPUB/PDF Bangla renders offline too); v19 content unchanged
+const CACHE = 'savvy-reader-v21'; // v21: compact chevron-only Prev/Next in the floating bar (styles.css + reader.html + epub.html); v20 content unchanged
 const SHELL = ['./', 'index.html', 'reader.html', 'epub.html', 'styles.css', 'amazing.css', 'app.js', 'reader.js', 'epub.js', 'reader-shared.js', 'library-3d.js', 'anti-screenshot.js', 'share.js', 'amazing.js',
   'vendor/pdf.min.js', 'vendor/pdf.worker.min.js', 'vendor/jszip.min.js', 'vendor/epub.min.js',
   'fonts/kalpurush.ttf',
