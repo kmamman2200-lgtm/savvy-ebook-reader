@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="SAVVY Publications PDF reader — read page by page, offline, with bookmarks and watermark protection.">
-<meta name="theme-color" content="#1e1a3a">
+<meta name="theme-color" content="#102B24">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@400;600;700;800&display=swap" rel="stylesheet">
 <title>Reader — SAVVY Publications</title>
 <link rel="stylesheet" href="styles.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -29,8 +29,8 @@
       <button id="nextBtn">Next →</button>
       <button id="zoomOut">Zoom −</button>
       <button id="zoomIn">Zoom +</button>
-      <button id="themeBtn">🌙 Dark / Light</button>
-      <button id="bookmarkBtn" class="primary">🔖 Bookmark this page</button>
+      <button id="themeBtn">Dark / Light</button>
+      <button id="bookmarkBtn" class="primary">Bookmark this page</button>
     </div>
     <p id="readerStatus" class="muted" style="text-align:center">Choose a PDF to start reading. Your last page is saved automatically and you will resume there next time.</p>
     <div class="page-wrap" id="pageWrap">
@@ -40,7 +40,7 @@
     </div>
   </div>
 </main>
-<div id="screenshotGuard" aria-hidden="true"><div class="guard-box"><div class="guard-title">⛔ Screenshot blocked</div><p>Screenshots are disabled in this reader. The page is hidden while this warning is shown.</p><p class="guard-small">Every page carries a watermark with your account name, so a shared screenshot can be traced.</p></div></div>
+<div id="screenshotGuard" aria-hidden="true"><div class="guard-box"><div class="guard-title">Screenshot blocked</div><p>Screenshots are disabled in this reader. The page is hidden while this warning is shown.</p><p class="guard-small">Every page carries a watermark with your account name, so a shared screenshot can be traced.</p></div></div>
 <footer>SAVVY Publications — Reader • Pages are rendered as canvas images, not a downloadable file.</footer>
 <script src="anti-screenshot.js"></script>
 <script src="reader.js"></script>
