@@ -74,6 +74,10 @@
     // Give the reader a beat to paint the toolbar first.
     setTimeout(function () { showBookOpen(isPdfReader ? 'PDF' : 'EPUB'); }, 200);
   }
+  // Exposed for the empty-state "Open the free sample" buttons, so the
+  // cover-opens moment plays on Moment 1 too — not only on ?book= loads
+  // and file-picker changes.
+  window.SavvyBookOpen = showBookOpen;
   ['pdfFile2', 'epubFile2'].forEach(function (id) {
     var input = document.getElementById(id);
     if (input) input.addEventListener('change', function () {
