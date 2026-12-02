@@ -359,6 +359,8 @@ body.dark .thumb{background:#152A22;border-color:#2C4237}
 body.dark .thumb.current{border-color:#3E7A5E}
 body.dark .flip-stage{background:#152A22;border-color:#2C4237}
 body.dark .epub-viewer-wrap{background:#152A22;border-color:#2C4237}
+body.dark .page-mark{color:rgba(232,237,231,.45)}
+body.dark .page-wrap{background:#fff;border-color:#2C4237}
 body.dark .reader-panel{background:#152A22;color:#E8EDE7;border-color:#2C4237}
 body.dark .reader-panel h3{color:#E8EDE7}
 body.dark .result-list li{border-color:#2C4237}
