@@ -329,7 +329,7 @@
       }, 3200);
     } catch (e) {}
   }
-  // ---- Fullscreen (fixed 2026-12-02) --------------------------------------
+  // ---- Fullscreen (fixed 2026-12-02; failure UX fixed 2026-12-02) ---------
   // Root cause of the old silent no-op: the button called
   // stage.requestFullscreen() with no vendor fallback, no promise
   // handling and no fullscreenchange listener. In any tab where the API
@@ -339,20 +339,80 @@
   // re-rendered. These helpers centralise the vendor fallbacks and
   // always return a promise, so callers can show a plain message
   // instead of failing silently.
+  // 2026-12-02 failure-UX fix: the first version swallowed the real
+  // error (.catch with no error argument) and showed the SAME
+  // "blocked in this tab" message for EVERY failure — a permission /
+  // embed block, an old browser with no fullscreen API, and a
+  // transient hiccup all looked identical, with no retry. Now every
+  // rejection carries a kind ('blocked' | 'unsupported' |
+  // 'transient'), callers retry ONCE for a transient failure only,
+  // and the message says what actually happened. A real permission /
+  // embed block is never retried — it would fail the same way and
+  // only flash the message twice.
   function fullscreenElement() {
     return document.fullscreenElement || document.webkitFullscreenElement ||
       document.mozFullScreenElement || document.msFullscreenElement || null;
   }
   function isFullscreen() { return !!fullscreenElement(); }
+  // Classify a fullscreen failure. 'blocked' = this tab / browser /
+  // embed genuinely does not allow fullscreen here (iframe without
+  // allowfullscreen, webview, Permissions-Policy, user setting):
+  // document.fullscreenEnabled is false, or the browser refused with
+  // a security error. 'unsupported' = the browser has no fullscreen
+  // API at all. Anything else (missing user gesture, a request racing
+  // an exit, a hiccup) is 'transient' and worth one retry.
+  function fullscreenFailureKind(err) {
+    if (err && err.kind) return err.kind;
+    if (typeof document.fullscreenEnabled !== 'undefined' && document.fullscreenEnabled === false) return 'blocked';
+    var name = (err && err.name) || '';
+    var msg = (err && err.message) || '';
+    if (name === 'SecurityError' || name === 'NotAllowedError') return 'blocked';
+    if (name === 'NotSupportedError' || /not supported|unsupported/i.test(msg)) return 'unsupported';
+    return 'transient';
+  }
+  // Plain words per kind: the status line says the cause and the next
+  // step; the toast is the short version of the same. 'blocked' says
+  // plainly that this tab/browser blocked it and to try a normal tab.
+  function fullscreenFailureText(kind) {
+    if (kind === 'blocked') return {
+      status: 'Fullscreen is blocked in this tab — this tab or browser does not allow fullscreen here. Open the reader directly in a normal browser tab and try again, or press F11 for a full-screen window.',
+      toast: 'Fullscreen is blocked in this tab. Try a normal browser tab, or press F11.'
+    };
+    if (kind === 'unsupported') return {
+      status: 'This browser does not support fullscreen for the reader. Press F11 for a full-screen window instead.',
+      toast: 'This browser does not support fullscreen. Press F11 instead.'
+    };
+    return {
+      status: 'Fullscreen did not start. Please tap Fullscreen again, or press F11 for a full-screen window.',
+      toast: 'Fullscreen did not start. Tap Fullscreen again, or press F11.'
+    };
+  }
+  function fullscreenError(message, kind) {
+    var e = new Error(message);
+    e.kind = kind;
+    return e;
+  }
   function requestFullscreenEl(el) {
-    if (!el) return Promise.reject(new Error('no element'));
+    if (!el) return Promise.reject(fullscreenError('no element', 'transient'));
+    // Up-front check: when the document is not allowed fullscreen at
+    // all (embedded tab / iframe without allowfullscreen), say so
+    // straight away instead of letting the request reject opaquely.
+    if (typeof document.fullscreenEnabled !== 'undefined' && document.fullscreenEnabled === false) {
+      return Promise.reject(fullscreenError('fullscreen disabled in this document', 'blocked'));
+    }
     var fn = el.requestFullscreen || el.webkitRequestFullscreen ||
       el.mozRequestFullScreen || el.msRequestFullscreen;
-    if (!fn) return Promise.reject(new Error('unsupported'));
+    if (!fn) return Promise.reject(fullscreenError('unsupported', 'unsupported'));
     try {
       var r = fn.call(el);
-      return (r && typeof r.catch === 'function') ? r : Promise.resolve();
-    } catch (e) { return Promise.reject(e); }
+      if (r && typeof r.catch === 'function') {
+        return r.catch(function (e) { e.kind = fullscreenFailureKind(e); throw e; });
+      }
+      return Promise.resolve();
+    } catch (e) {
+      e.kind = fullscreenFailureKind(e);
+      return Promise.reject(e);
+    }
   }
   function exitFullscreenDoc() {
     var fn = document.exitFullscreen || document.webkitExitFullscreen ||
@@ -408,6 +468,8 @@
     reducedMotion: reducedMotion, playTurnSound: playTurnSound,
     toast: showToast,
     isFullscreen: isFullscreen, requestFullscreenEl: requestFullscreenEl,
+    fullscreenFailureKind: fullscreenFailureKind,
+    fullscreenFailureText: fullscreenFailureText,
     exitFullscreenDoc: exitFullscreenDoc,
     getReadingDays: getReadingDays, recordReadingDay: recordReadingDay,
     currentStreak: currentStreak, weekDays: weekDays,
