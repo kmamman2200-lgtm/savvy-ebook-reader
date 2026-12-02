@@ -18,20 +18,26 @@
 </header>
 <main class="container">
   <section class="hero nature-hero">
-    <span class="leaf-sprig" aria-hidden="true"><svg viewBox="0 0 260 260" fill="none" xmlns="http://www.w3.org/2000/svg"><g stroke="#A9C6B2" stroke-width="1.6" stroke-linecap="round"><path d="M28 252 C 60 205, 88 168, 118 128 C 138 102, 158 78, 182 52"/><path d="M118 128 C 150 132, 178 122, 200 100"/></g><g fill="#A9C6B2"><path d="M118 128 C 104 112, 104 96, 118 84 C 130 98, 130 114, 118 128 Z"/><path d="M88 168 C 72 156, 70 140, 82 128 C 96 140, 98 156, 88 168 Z"/><path d="M150 96 C 140 80, 142 64, 156 54 C 166 68, 164 84, 150 96 Z"/><path d="M200 100 C 190 86, 192 72, 204 62 C 214 74, 214 88, 200 100 Z"/><path d="M60 205 C 46 193, 44 177, 56 166 C 70 178, 72 194, 60 205 Z"/><path d="M182 52 C 172 38, 174 24, 186 14 C 196 26, 196 40, 182 52 Z"/></g></svg></span>
-    <span class="eyebrow">Premium Reader — Free</span>
-    <h1>Read SAVVY books — anywhere, even offline.</h1>
-    <p>A free, premium ebook reader for SAVVY Publications. Read PDF, EPUB and ebook books — page by page, or as a flipbook, just like a real book.</p>
-    <p class="format-badges" aria-label="Supported formats">
-      <span class="format-badge">PDF</span>
-      <span class="format-badge">EPUB</span>
-      <span class="format-badge">Ebook — all formats</span>
-    </p>
-    <div class="hero-actions">
-      <a class="btn gold" href="#upload">Upload a PDF or EPUB to read</a>
-      <a class="btn ghost" href="reader.html">Open Reader →</a>
+    <div class="hero-copy">
+      <span class="eyebrow">Premium Reader — Free</span>
+      <h1>Read SAVVY books — anywhere, even offline.</h1>
+      <p>A free, premium ebook reader for SAVVY Publications. Read PDF, EPUB and ebook books — page by page, or as a flipbook, just like a real book.</p>
+      <p class="format-badges" aria-label="Supported formats">
+        <span class="format-badge">PDF</span>
+        <span class="format-badge">EPUB</span>
+        <span class="format-badge">Ebook — all formats</span>
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary-on-dark btn-lg" href="#upload">Upload a book to read</a>
+        <a class="btn btn-ghost btn-lg" href="reader.html">Open Reader →</a>
+      </div>
+      <p class="hero-note">Free • Offline reading • No account needed • Watermark protected</p>
     </div>
-    <p class="hero-note">Free • Offline reading • No account needed • Watermark protected</p>
+    <figure class="hero-photo">
+      <img src="images/nature-v2/reader-hillside.jpg" alt="A reader sitting on a grassy hillside, reading a book with green mountains behind her" width="1125" height="750">
+      <div class="hero-mist" aria-hidden="true"></div>
+      <figcaption>Reading, out in the hills</figcaption>
+    </figure>
   </section>
 
   <div class="notice"><strong>How upload works — please read:</strong> When you choose a PDF or EPUB below, the file is read <strong>in your own browser only</strong>. It is <strong>not sent to any server</strong> — there is no server here, this is a free static site. The book is saved in <strong>your browser's own storage (IndexedDB)</strong> on this device, so you can read it offline later on this same device and browser. If you clear your browser data, or use another device, you will need to upload the file again. This is local-browser reading only for now.</div>
@@ -57,6 +63,31 @@
     </div>
   </section>
 
+  <section aria-labelledby="nature-title">
+    <h2 id="nature-title">Made for quiet reading</h2>
+    <p class="muted">Books go with you — up a hillside, over a snowy ridge, beside a still lake.</p>
+    <div class="nature-strip">
+      <article class="nature-card">
+        <figure>
+          <img src="images/nature-v2/snowy-ridge.jpg" alt="Silhouette of a hiker walking towards a snowy mountain peak" width="500" height="750" loading="lazy">
+          <figcaption><strong>Over the ridge</strong><span>Hiker on a snowy peak — photo by Martina Žepina, Pexels</span></figcaption>
+        </figure>
+      </article>
+      <article class="nature-card">
+        <figure>
+          <img src="images/nature-v2/mountain-lake.jpg" alt="A person seen from behind, standing by a calm mountain lake" width="500" height="750" loading="lazy">
+          <figcaption><strong>Beside the lake</strong><span>Quiet water, mountains behind — photo by Rachel Claire, Pexels</span></figcaption>
+        </figure>
+      </article>
+      <article class="nature-card">
+        <figure>
+          <img src="images/nature-v2/snowy-dawn.jpg" alt="A hiker crossing a snowy mountain slope at dawn" width="1124" height="750" loading="lazy">
+          <figcaption><strong>At first light</strong><span>Snowy slope at dawn — photo by Krivec Ales, Pexels</span></figcaption>
+        </figure>
+      </article>
+    </div>
+  </section>
+
   <section id="library" aria-labelledby="featured-title">
     <h2 id="featured-title">Featured books</h2>
     <p class="muted">These are placeholders. The publisher will replace them with real SAVVY books. No real book titles or authors have been invented here.</p>
@@ -75,7 +106,7 @@
           <span class="format-badge small free">Free to read</span>
           <h3>Sample Book 1</h3>
           <p class="muted">Placeholder — publisher will replace this card with a real book.</p>
-          <a class="btn" href="reader.html">Read sample →</a>
+          <a class="btn btn-secondary" href="reader.html">Read sample →</a>
         </div>
       </article>
       <article class="book featured" data-format="epub" data-price="free">
@@ -85,11 +116,11 @@
           <span class="format-badge small free">Free to read</span>
           <h3>Sample Book 2</h3>
           <p class="muted">Placeholder — publisher will replace this card with a real book.</p>
-          <a class="btn" href="epub.html">Read sample →</a>
+          <a class="btn btn-secondary" href="epub.html">Read sample →</a>
         </div>
       </article>
     </div>
-    <p><a class="btn ghost dark-ghost" href="#library">More in the Library ↓</a></p>
+    <p><a class="btn btn-ghost" href="#library">More in the Library ↓</a></p>
   </section>
 
   <section aria-labelledby="why-title">
@@ -128,12 +159,12 @@
       <input type="email" id="readerEmail" placeholder="e.g. you@example.com">
       <p><input type="file" id="pdfFile" accept=".pdf,.epub,application/pdf,application/epub+zip"></p>
       <p id="formatDetected" class="muted" aria-live="polite"></p>
-      <button class="btn" id="uploadBtn">Save book in this browser &amp; Open Reader</button>
+      <button class="btn btn-primary btn-lg" id="uploadBtn">Save book &amp; open Reader</button>
       <p id="uploadStatus" class="muted"></p>
     </div>
     <h3>Your saved books (this browser only)</h3>
     <div id="savedList"><p class="muted">No books saved in this browser yet.</p></div>
-    <button class="btn" id="clearBtn" style="background:#dc2626">Clear saved books from this browser</button>
+    <button class="btn btn-danger" id="clearBtn">Clear saved books</button>
   </section>
 
   <section class="card" aria-labelledby="reviews-title">
@@ -154,7 +185,8 @@
 </main>
 <footer>
   <strong>SAVVY Publications</strong> — Free premium ebook reader • PDF • EPUB • Ebook, all formats • Built with PDF.js • No server, no payment, no account needed.<br>
-  <span class="footer-links"><a href="#about">About</a> • <a href="#about">Contact</a> • <a href="#about">Privacy</a> • <a href="#about">Terms</a> • <a href="#about">FAQ</a> <span class="muted">(pages coming in Part 14)</span></span>
+  <span class="footer-links"><a href="#about">About</a> • <a href="#about">Contact</a> • <a href="#about">Privacy</a> • <a href="#about">Terms</a> • <a href="#about">FAQ</a> <span class="muted">(pages coming in Part 14)</span></span><br>
+  <span class="muted">Nature photos: Pexels (free licence) — hillside reader, snowy ridge by Martina Žepina, mountain lake by Rachel Claire, snowy dawn by Krivec Ales.</span>
 </footer>
 <script src="anti-screenshot.js"></script>
 <script src="app.js"></script>
