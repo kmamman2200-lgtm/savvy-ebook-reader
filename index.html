@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SAVVY Publications — Ebook Reader</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div class="logo">SAVVY <span>Publications</span></div>
+  <nav><a href="index.html">Home</a> <a href="reader.html">Reader</a> <a href="epub.html">EPUB</a></nav>
+</header>
+<main class="container">
+  <section class="hero">
+    <h1>Read SAVVY books — anywhere, even offline.</h1>
+    <p>A free, premium ebook reader for SAVVY Publications. Open a PDF, read it page by page, and pick up where you left off.</p>
+    <a class="btn secondary" href="#upload">Upload a PDF to read</a>
+    <a class="btn ghost" href="reader.html">Open Reader →</a>
+  </section>
+
+  <div class="notice"><strong>How upload works — please read:</strong> When you choose a PDF below, the file is read <strong>in your own browser only</strong>. It is <strong>not sent to any server</strong> — there is no server here, this is a free static site. The book is saved in <strong>your browser's own storage (IndexedDB)</strong> on this device, so you can read it offline later on this same device and browser. If you clear your browser data, or use another device, you will need to upload the PDF again. This is local-browser reading only for now.</div>
+
+  <section class="card" id="upload">
+    <h2>📚 Upload a PDF book (from your device)</h2>
+    <p class="muted">Choose a PDF file from your phone or computer. It stays on your device. Nothing is uploaded to the internet.</p>
+    <div class="upload">
+      <label for="readerName">Your name (for the watermark on each page)</label>
+      <input type="text" id="readerName" placeholder="e.g. Amman">
+      <label for="readerEmail">Your email (optional, for the watermark)</label>
+      <input type="email" id="readerEmail" placeholder="e.g. you@example.com">
+      <p><input type="file" id="pdfFile" accept="application/pdf"></p>
+      <button class="btn" id="uploadBtn">Save book in this browser &amp; Open Reader</button>
+      <p id="uploadStatus" class="muted"></p>
+    </div>
+    <h3>Your saved books (this browser only)</h3>
+    <div id="savedList"><p class="muted">No books saved in this browser yet.</p></div>
+    <button class="btn" id="clearBtn" style="background:#dc2626">Clear saved books from this browser</button>
+  </section>
+
+  <section>
+    <h2>Library — sample books</h2>
+    <p class="muted">These are placeholders. The publisher will replace them with real SAVVY books. No real book titles or authors have been invented here.</p>
+    <div class="grid">
+      <article class="book">
+        <div class="book-cover">Sample Book 1</div>
+        <div class="book-body"><h3>Sample Book 1</h3><p class="muted">Placeholder — publisher will replace this card with a real book.</p><a class="btn" href="reader.html">Read sample →</a></div>
+      </article>
+      <article class="book">
+        <div class="book-cover two">Sample Book 2</div>
+        <div class="book-body"><h3>Sample Book 2</h3><p class="muted">Placeholder — publisher will replace this card with a real book.</p><a class="btn" href="reader.html">Read sample →</a></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>🛡️ Protection — honest note</h2>
+    <div class="warning"><strong>This is best-effort protection on a free static site, not unbreakable DRM.</strong> The reader has: no download button, pages shown as images (canvas) instead of a file link, right-click save blocked, copy and print disabled in the viewer, and your name/email watermarked on each page. This deters casual sharing. <strong>It does not stop screenshots or screen recording.</strong> No free static site can stop that. For stronger protection a paid server and real DRM would be needed later.</div>
+    <p>EPUB books: see the <a href="epub.html">EPUB page</a> — EPUB reading is coming soon and is not faked here.</p>
+  </section>
+</main>
+<footer>SAVVY Publications — Free ebook reader • Built with PDF.js • No server, no payment, no account needed.</footer>
+<script src="app.js"></script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
+</body>
+</html>
