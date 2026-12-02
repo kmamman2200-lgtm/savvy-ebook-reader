@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="SAVVY Publications — a free premium ebook reader. Read PDF books page by page, offline, with bookmarks and watermark protection.">
+<meta name="description" content="SAVVY Publications — a free premium ebook reader. Read PDF, EPUB and ebook books page by page or as a flipbook, offline, with bookmarks and watermark protection.">
 <meta name="theme-color" content="#1e1a3a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
-<title>SAVVY Publications — Ebook Reader</title>
+<title>SAVVY Publications — Premium Ebook Reader (PDF • EPUB • Ebook)</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -20,25 +20,113 @@
   <section class="hero">
     <span class="eyebrow">✦ Premium Reader — Free</span>
     <h1>Read SAVVY books — anywhere, even offline.</h1>
-    <p>A free, premium ebook reader for SAVVY Publications. Open a PDF, read it page by page, and pick up where you left off.</p>
+    <p>A free, premium ebook reader for SAVVY Publications. Read PDF, EPUB and ebook books — page by page, or as a flipbook, just like a real book.</p>
+    <p class="format-badges" aria-label="Supported formats">
+      <span class="format-badge">📄 PDF</span>
+      <span class="format-badge">📖 EPUB</span>
+      <span class="format-badge">📚 Ebook — all formats</span>
+    </p>
     <div class="hero-actions">
-      <a class="btn gold" href="#upload">Upload a PDF to read</a>
+      <a class="btn gold" href="#upload">Upload a PDF or EPUB to read</a>
       <a class="btn ghost" href="reader.html">Open Reader →</a>
     </div>
     <p class="hero-note">Free • Offline reading • No account needed • Watermark protected</p>
   </section>
 
-  <div class="notice"><strong>How upload works — please read:</strong> When you choose a PDF below, the file is read <strong>in your own browser only</strong>. It is <strong>not sent to any server</strong> — there is no server here, this is a free static site. The book is saved in <strong>your browser's own storage (IndexedDB)</strong> on this device, so you can read it offline later on this same device and browser. If you clear your browser data, or use another device, you will need to upload the PDF again. This is local-browser reading only for now.</div>
+  <div class="notice"><strong>How upload works — please read:</strong> When you choose a PDF or EPUB below, the file is read <strong>in your own browser only</strong>. It is <strong>not sent to any server</strong> — there is no server here, this is a free static site. The book is saved in <strong>your browser's own storage (IndexedDB)</strong> on this device, so you can read it offline later on this same device and browser. If you clear your browser data, or use another device, you will need to upload the file again. This is local-browser reading only for now.</div>
+
+  <section aria-labelledby="how-title">
+    <h2 id="how-title">How it works</h2>
+    <div class="steps">
+      <article class="step">
+        <span class="step-num" aria-hidden="true">1</span>
+        <h3>Upload a PDF or EPUB</h3>
+        <p class="muted">Choose a book file from your phone or computer. The format is detected automatically. The file stays in your browser — nothing is sent to a server.</p>
+      </article>
+      <article class="step">
+        <span class="step-num" aria-hidden="true">2</span>
+        <h3>Read page by page — or flipbook</h3>
+        <p class="muted">Read one page at a time, or turn pages like a real book with flipbook mode. Zoom, bookmark, and change the theme to light, night or sepia.</p>
+      </article>
+      <article class="step">
+        <span class="step-num" aria-hidden="true">3</span>
+        <h3>Pick up where you left off, offline</h3>
+        <p class="muted">Your last page is saved automatically. Open the book again later — even with no internet — and continue from the same page, on this device and browser.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="library" aria-labelledby="featured-title">
+    <h2 id="featured-title">Featured books</h2>
+    <p class="muted">These are placeholders. The publisher will replace them with real SAVVY books. No real book titles or authors have been invented here.</p>
+    <div class="cat-row" role="group" aria-label="Filter books by format">
+      <button class="cat-chip active" data-cat="all" type="button">All</button>
+      <button class="cat-chip" data-cat="pdf" type="button">PDF</button>
+      <button class="cat-chip" data-cat="epub" type="button">EPUB</button>
+      <button class="cat-chip" data-cat="free" type="button">Free to read</button>
+    </div>
+    <p class="muted" id="catNote">Showing all books. A full Library with search, filter and sort is coming in the next part.</p>
+    <div class="grid featured-grid">
+      <article class="book featured" data-format="pdf" data-price="free">
+        <div class="book-cover">Sample Book 1</div>
+        <div class="book-body">
+          <span class="format-badge small">📄 PDF</span>
+          <span class="format-badge small free">Free to read</span>
+          <h3>Sample Book 1</h3>
+          <p class="muted">Placeholder — publisher will replace this card with a real book.</p>
+          <a class="btn" href="reader.html">Read sample →</a>
+        </div>
+      </article>
+      <article class="book featured" data-format="epub" data-price="free">
+        <div class="book-cover two">Sample Book 2</div>
+        <div class="book-body">
+          <span class="format-badge small">📖 EPUB</span>
+          <span class="format-badge small free">Free to read</span>
+          <h3>Sample Book 2</h3>
+          <p class="muted">Placeholder — publisher will replace this card with a real book.</p>
+          <a class="btn" href="epub.html">Read sample →</a>
+        </div>
+      </article>
+    </div>
+    <p><a class="btn ghost dark-ghost" href="#library">More in the Library ↓</a></p>
+  </section>
+
+  <section aria-labelledby="why-title">
+    <h2 id="why-title">Why premium</h2>
+    <div class="why-grid">
+      <article class="why-card">
+        <h3>📴 Read offline</h3>
+        <p class="muted">Saved books open with no internet, on this device and browser.</p>
+        <p class="limit">Limit: books are saved in this browser only — another device must upload the file again.</p>
+      </article>
+      <article class="why-card">
+        <h3>📖 Flipbook pages</h3>
+        <p class="muted">Turn pages like a real book, with a page-flip animation — for PDF and EPUB.</p>
+        <p class="limit">Limit: flipbook mode arrives with the premium readers (Parts 5–6).</p>
+      </article>
+      <article class="why-card">
+        <h3>🛡️ Watermark protection</h3>
+        <p class="muted">No download button, pages shown as images, and your name watermarked on every page.</p>
+        <p class="limit">Limit: honest note — no website can fully stop OS-level screenshots; this deters casual sharing.</p>
+      </article>
+      <article class="why-card">
+        <h3>👤 No account needed</h3>
+        <p class="muted">No password, no sign-up. Open the site and start reading.</p>
+        <p class="limit">Limit: there is no server account, so nothing syncs to another device.</p>
+      </article>
+    </div>
+  </section>
 
   <section class="card" id="upload">
-    <h2>📚 Upload a PDF book (from your device)</h2>
-    <p class="muted">Choose a PDF file from your phone or computer. It stays on your device. Nothing is uploaded to the internet.</p>
+    <h2>📚 Upload a PDF or EPUB book (from your device)</h2>
+    <p class="muted">Choose a PDF or EPUB file from your phone or computer. The format is detected automatically after you choose the file. It stays on your device. Nothing is uploaded to the internet.</p>
     <div class="upload">
       <label for="readerName">Your name (for the watermark on each page)</label>
       <input type="text" id="readerName" placeholder="e.g. Amman">
       <label for="readerEmail">Your email (optional, for the watermark)</label>
       <input type="email" id="readerEmail" placeholder="e.g. you@example.com">
-      <p><input type="file" id="pdfFile" accept="application/pdf"></p>
+      <p><input type="file" id="pdfFile" accept=".pdf,.epub,application/pdf,application/epub+zip"></p>
+      <p id="formatDetected" class="muted" aria-live="polite"></p>
       <button class="btn" id="uploadBtn">Save book in this browser &amp; Open Reader</button>
       <p id="uploadStatus" class="muted"></p>
     </div>
@@ -47,19 +135,9 @@
     <button class="btn" id="clearBtn" style="background:#dc2626">Clear saved books from this browser</button>
   </section>
 
-  <section>
-    <h2>Library — sample books</h2>
-    <p class="muted">These are placeholders. The publisher will replace them with real SAVVY books. No real book titles or authors have been invented here.</p>
-    <div class="grid">
-      <article class="book">
-        <div class="book-cover">Sample Book 1</div>
-        <div class="book-body"><h3>Sample Book 1</h3><p class="muted">Placeholder — publisher will replace this card with a real book.</p><a class="btn" href="reader.html">Read sample →</a></div>
-      </article>
-      <article class="book">
-        <div class="book-cover two">Sample Book 2</div>
-        <div class="book-body"><h3>Sample Book 2</h3><p class="muted">Placeholder — publisher will replace this card with a real book.</p><a class="btn" href="reader.html">Read sample →</a></div>
-      </article>
-    </div>
+  <section class="card" aria-labelledby="reviews-title">
+    <h2 id="reviews-title">Reader reviews — coming soon</h2>
+    <p class="muted">Reader reviews and star ratings will appear here once real readers have read and rated books on this site. There are no reviews yet, and none have been invented — this space is waiting for the first real reader review.</p>
   </section>
 
   <section class="card">
@@ -67,10 +145,40 @@
     <div class="warning"><strong>This is best-effort protection on a free static site, not unbreakable DRM.</strong> The reader has: no download button, pages shown as images (canvas) instead of a file link, right-click save blocked, copy and print disabled in the viewer, <strong>screenshot protection — the page blanks itself when you switch away, press PrintScreen, or use a screenshot shortcut</strong>, and your name/email watermarked in tiles across each page. This deters casual sharing and makes a leaked screenshot traceable. <strong>It does not fully stop screenshots or screen recording</strong> — the phone/computer operating system can always capture the screen, and no website can block that. True blocking needs a native app (Android FLAG_SECURE / iOS screenshot detection). For stronger protection a paid server and real DRM would be needed later.</div>
     <p>EPUB books: see the <a href="epub.html">EPUB page</a> — EPUB reading is coming soon and is not faked here.</p>
   </section>
+
+  <section class="card" id="about">
+    <h2>About, Contact, Privacy, Terms &amp; FAQ</h2>
+    <p class="muted">These pages are being built in Part 14 of the premium plan: About SAVVY Publications, Contact, Privacy Policy, Terms of Use, and a FAQ. They will be linked here as soon as they exist — no fake pages are linked in the meantime.</p>
+  </section>
 </main>
-<footer>SAVVY Publications — Free ebook reader • Built with PDF.js • No server, no payment, no account needed.</footer>
+<footer>
+  <strong>SAVVY Publications</strong> — Free premium ebook reader • PDF • EPUB • Ebook, all formats • Built with PDF.js • No server, no payment, no account needed.<br>
+  <span class="footer-links"><a href="#about">About</a> • <a href="#about">Contact</a> • <a href="#about">Privacy</a> • <a href="#about">Terms</a> • <a href="#about">FAQ</a> <span class="muted">(pages coming in Part 14)</span></span>
+</footer>
 <script src="anti-screenshot.js"></script>
 <script src="app.js"></script>
+<script>
+  // Part 2: category chips filter the featured books on this page.
+  // The full Library with search / filter / sort arrives in Part 3.
+  document.addEventListener('DOMContentLoaded', () => {
+    const chips = document.querySelectorAll('.cat-chip');
+    const cards = document.querySelectorAll('.featured-grid .book');
+    const note = document.getElementById('catNote');
+    const labels = { all: 'Showing all books.', pdf: 'Showing PDF books.', epub: 'Showing EPUB books.', free: 'Showing free-to-read books.' };
+    chips.forEach(chip => chip.addEventListener('click', () => {
+      chips.forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      const cat = chip.dataset.cat;
+      let shown = 0;
+      cards.forEach(card => {
+        const match = cat === 'all' || card.dataset.format === cat || (cat === 'free' && card.dataset.price === 'free');
+        card.style.display = match ? '' : 'none';
+        if (match) shown++;
+      });
+      note.textContent = labels[cat] + (shown === 0 ? ' No books match this filter yet.' : '') + ' A full Library with search, filter and sort is coming in the next part.';
+    }));
+  });
+</script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
 </body>
 </html>
