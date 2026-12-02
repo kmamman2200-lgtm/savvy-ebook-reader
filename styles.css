@@ -38,13 +38,12 @@
   --sage:#7FA08F; --sage-soft:#E7EDE7; --sage-deep:#5B7A68; --sage-mist:#A9C6B2;
   --ice:#DCE9F2; --ice-soft:#EAF3F8; --ice-line:#B9D2E4;
   --stone:#EFEAE0; --ivory:#F7F4EC;
-  --amber:#B98A2F; --amber-dark:#8A6A24; --amber-soft:#F2EBDC; /* amber text only in --amber-dark, never --amber on light */
+  --amber:#B98A2F; --amber-dark:#8A6A24; --amber-soft:#F6EDD8; /* amber text only in --amber-dark, never --amber on light */
   --bg:#F7F4EC; --surface:#FCFDFB; --surface-warm:#EDF1EA; --mist:#EAF3F8;
   --text:#1B2320; --body:#33413A; --muted:#4C5850; /* measured AA on ivory */
-  --brass:#A98F5F; /* retired — use --amber sparingly instead */
   --border:#DFE4DC; --border-strong:#C9CFC6;
   --danger:#B42318; --danger-soft:#FDECEA; --ok:#276B3F; --ok-soft:#EAF4EC;
-  --warning:#6B5527; --warning-soft:#F2EBDC; --info:#174C3A; --info-soft:#E3EDE7; --accent-text:#174C3A;
+  --warning:#7A4E00; --warning-soft:#F6EDD8; --info:#174C3A; --info-soft:#E3EDE7; --accent-text:#174C3A;
   /* v2 nature images (original illustrations generated for
      SAVVY Publications). Swap these four URLs
      to change every photo on the site — no other edits needed. */
@@ -98,9 +97,30 @@ nav a[aria-current="page"]{color:var(--sage-mist);box-shadow:inset 0 -2px 0 var(
 .hero p{margin:8px 0;color:#C7D2C9;max-width:560px;font-size:17px}
 .hero .hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
 .hero .hero-note{margin-top:16px;font-size:14px;color:var(--sage-mist)}
+/* HERO EXPERIENCE (2026-12-02): staggered entrance — eyebrow, headline,
+   copy, format badges, actions, note, scroll cue, one at a time (80ms
+   steps, 500ms ease-out, transform/opacity only) — so the first 5
+   seconds feel alive and the eye lands on the ONE primary action.
+   The whole-hero fade is removed so the stagger reads cleanly. */
+.hero-copy>*{animation:fadeUp 500ms var(--ease) both}
+.hero-copy>*:nth-child(1){animation-delay:0ms}
+.hero-copy>*:nth-child(2){animation-delay:80ms}
+.hero-copy>*:nth-child(3){animation-delay:160ms}
+.hero-copy>*:nth-child(4){animation-delay:240ms}
+.hero-copy>*:nth-child(5){animation-delay:320ms}
+.hero-copy>*:nth-child(6){animation-delay:400ms}
+.hero-copy>*:nth-child(7){animation-delay:480ms}
+/* Scroll cue: a quiet invitation to the "How it works" section below.
+   Static — no bounce/pulse, per the v2 motion rules. Sage-mist on pine,
+   same colour as the hero note beside it. */
+.hero-scroll-cue{display:inline-flex;align-items:center;gap:6px;margin-top:14px;font-size:14px;font-weight:600;color:var(--sage-mist);text-decoration:none;width:fit-content}
+.hero-scroll-cue:hover{color:#F4F7F3;text-decoration:underline}
+.hero-scroll-cue svg{width:16px;height:16px;flex:none}
 /* Photo side: real reader on a hillside. Slow drift (transform only)
    + a soft mist layer floating across the bottom. */
-.hero-photo{position:relative;margin:0;overflow:hidden;min-height:280px}
+.hero-photo{position:relative;margin:0;overflow:hidden;min-height:280px;animation:fadeIn 500ms var(--ease) both}
+/* Opacity-only entrance: the photo panel's transform is owned by the
+   gentle scroll parallax in app.js, so no transform animation here. */
 .hero-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 38%;display:block;animation:heroDrift 28s ease-in-out infinite alternate;will-change:transform}
 .hero-photo figcaption{position:absolute;left:12px;bottom:12px;z-index:2;background:rgba(10,31,25,.82);color:#F4F7F3;font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid rgba(244,247,243,.25)}
 .hero-mist{position:absolute;left:-10%;right:-10%;bottom:-6%;height:42%;z-index:1;pointer-events:none;background:radial-gradient(ellipse 60% 100% at 30% 100%,rgba(234,243,248,.55),rgba(234,243,248,0) 70%),radial-gradient(ellipse 55% 100% at 75% 100%,rgba(234,243,248,.4),rgba(234,243,248,0) 70%);animation:mistDrift 16s ease-in-out infinite alternate;will-change:transform,opacity}
@@ -116,6 +136,22 @@ nav a[aria-current="page"]{color:var(--sage-mist);box-shadow:inset 0 -2px 0 var(
 .nature-card figcaption{padding:16px 18px;border-top:3px solid var(--amber)}
 .nature-card figcaption strong{display:block;font-family:var(--font-display);font-size:18px;margin-bottom:2px}
 .nature-card figcaption span{font-size:14px;color:var(--muted)}
+/* ---------- Reading moment — warm golden-hour band (5th v2 image) ----------
+   Split band: solid paper panel left, photo right with a slow drift
+   (transform only) and a solid pine caption chip. Text never sits on
+   the photo. Stacks on mobile; drift off under reduced-motion. */
+.reading-moment{display:grid;grid-template-columns:1fr 1fr;gap:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow-sm);margin:16px 0;animation:fadeUp 350ms var(--ease) both}
+.reading-moment-copy{padding:32px 28px;display:flex;flex-direction:column;justify-content:center;gap:12px}
+.reading-moment-copy h2{margin:0}
+.reading-moment-copy p{margin:0}
+.reading-moment-copy .btn{align-self:flex-start}
+/* Eyebrow on the light panel: text-safe amber-dark (4.58:1 on ivory),
+   NOT the hero's ice eyebrow, which is dark-surface only. */
+.reading-moment-copy .eyebrow{display:inline-block;align-self:flex-start;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--amber-dark)}
+.reading-moment-copy .eyebrow::before{content:"";display:inline-block;width:2rem;height:2px;background:var(--amber);vertical-align:middle;margin-right:0.5rem}
+.reading-moment-photo{position:relative;margin:0;overflow:hidden;min-height:260px}
+.reading-moment-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 38%;display:block;animation:heroDrift 32s ease-in-out infinite alternate;will-change:transform}
+.reading-moment-photo figcaption{position:absolute;left:12px;bottom:12px;z-index:2;background:rgba(10,31,25,.82);color:#F4F7F3;font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid rgba(244,247,243,.25)}
 /* ---------- Reader pages — slim v2 band: solid pine title + photo ---------- */
 .reader-band{position:relative;overflow:hidden;background-color:var(--pine);color:#F4F7F3;border-radius:var(--r-lg);margin:20px 0 4px;box-shadow:var(--shadow);display:grid;grid-template-columns:1fr 220px;min-height:132px}
 .reader-band-copy{padding:24px 28px;display:flex;flex-direction:column;justify-content:center}
@@ -147,8 +183,8 @@ nav a[aria-current="page"]{color:var(--sage-mist);box-shadow:inset 0 -2px 0 var(
 .btn:disabled,.btn[aria-disabled="true"]{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
 .btn:disabled:hover,.btn[aria-disabled="true"]:hover{background:var(--pine);transform:none;box-shadow:none}
 /* Sizes */
-.btn-sm{min-height:36px;height:36px;padding:0 14px;font-size:14px;border-radius:7px}
-.btn-lg{min-height:52px;height:52px;padding:0 28px;font-size:16px;border-radius:9px}
+.btn-sm{min-height:36px;height:36px;padding:0 14px;font-size:14px;border-radius:8px}
+.btn-lg{min-height:52px;height:52px;padding:0 28px;font-size:16px;border-radius:8px}
 .btn-icon{width:36px;min-width:36px;height:36px;padding:0}
 /* Variants */
 .btn-primary{background:var(--pine);color:#fff}
@@ -181,6 +217,25 @@ nav a[aria-current="page"]{color:var(--sage-mist);box-shadow:inset 0 -2px 0 var(
 .btn.gold:focus-visible{outline-color:var(--focus-ring-dark)}
 /* Button rows: clean alignment — one baseline, equal gaps */
 .btn-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+
+/* ---------- First-visit onboarding (2026-12-02) ----------
+   Dismissible welcome banner + free-sample card. Ice surface, pine
+   text (13.92:1 on ivory / 8.46:1 on ice), muted 6.78:1 — all AA.
+   In-flow only, never an overlay; no new motion added (the .card
+   fadeUp is already killed under prefers-reduced-motion). One primary
+   per section: the sample button in the banner, the PDF sample button
+   in the sample card; the EPUB sample is Secondary. */
+.welcome-banner{display:flex;flex-wrap:wrap;align-items:center;gap:16px;background:var(--ice-soft);border:1px solid var(--ice-line);border-radius:var(--r-lg);padding:18px 20px;margin:16px 0;box-shadow:var(--shadow-sm)}
+.welcome-banner[hidden]{display:none}
+.welcome-text{flex:1 1 280px;min-width:0}
+.welcome-title{font-family:var(--font-display);font-size:1.15rem;font-weight:700;line-height:1.35;color:var(--pine);margin:0 0 4px}
+.welcome-text .muted{margin:0}
+.welcome-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:0;flex:none}
+.sample-card{border-top:3px solid var(--ice-line)}
+.sample-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:16px 0 8px}
+@media (max-width:560px){.welcome-actions .btn,.sample-actions .btn{flex:1 1 100%}}
+body.dark .welcome-banner{background:#16242B;border-color:#2C4552}
+body.dark .welcome-title{color:#E8EDE6}
 
 /* ---------- Cards, grid, books ---------- */
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s5);margin:16px 0;box-shadow:var(--shadow-sm);animation:fadeUp 350ms var(--ease) both}
@@ -274,12 +329,12 @@ body.dark .result-list li{border-color:#2C4237}
 /* ---------- Motion ---------- */
 @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
-.hero,.card,.book{animation:fadeUp 350ms var(--ease) both}
+.card,.book{animation:fadeUp 350ms var(--ease) both}
 .book:nth-child(2){animation-delay:.08s}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   html{scroll-behavior:auto}
-  .hero-photo img,.reader-band-photo img,.hero-mist{animation:none!important}
+  .hero-photo img,.reader-band-photo img,.reading-moment-photo img,.hero-mist{animation:none!important}
 }
 
 /* ---------- Responsive ---------- */
@@ -291,6 +346,9 @@ body.dark .result-list li{border-color:#2C4237}
   .hero-actions{flex-direction:column;align-items:stretch;width:100%}
   .hero-actions .btn{width:100%}
   .nature-strip{grid-template-columns:1fr}
+  .reading-moment{grid-template-columns:1fr}
+  .reading-moment-copy{padding:24px 20px}
+  .reading-moment-photo{min-height:220px;order:2}
   .reader-band{grid-template-columns:1fr;min-height:0}
   .reader-band-copy{padding:20px 24px}
   .reader-band-photo{min-height:110px;order:2}
@@ -346,22 +404,29 @@ body.dark .result-list li{border-color:#2C4237}
 .settings-row label{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
 .settings-row select,.settings-row input[type=number]{padding:6px 8px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--surface);color:var(--text);font-family:var(--font-ui)}
 .settings-row input[type=range]{width:90px;accent-color:var(--emerald)}
-.progress-wrap{height:8px;background:var(--sage-soft);border-radius:999px;overflow:hidden;margin:8px 0 2px}
+.progress-wrap{height:8px;background:var(--sage-soft);border-radius:999px;overflow:hidden;margin:8px 0 2px;position:relative}
+/* Milestone ticks at 25 / 50 / 75 — thin paper lines over the track,
+   so the reader can see the next quarter coming. Pure decoration. */
+.progress-wrap::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent calc(25% - 1px),rgba(252,253,251,.9) 25%,transparent calc(25% + 1px),transparent calc(50% - 1px),rgba(252,253,251,.9) 50%,transparent calc(50% + 1px),transparent calc(75% - 1px),rgba(252,253,251,.9) 75%,transparent calc(75% + 1px))}
 .progress-bar{height:100%;width:0;background:var(--emerald);transition:width 300ms var(--ease)}
 .progress-label{margin:2px 0 0;font-size:13px}
+.session-label{margin:2px 0 0;font-size:13px;color:var(--muted)}
+/* Comfort presets — one tap, same button system as everywhere else. */
+.preset-row{display:inline-flex;gap:8px;flex-wrap:wrap;align-items:center}
+.preset-row .btn[aria-pressed="true"]{background:var(--pine);color:#fff;border-color:var(--pine)}
 .reader-panel{margin:12px 0}
 .result-list{list-style:none;padding:0;margin:8px 0}
 .result-list li{padding:8px 0;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 /* JS-generated list buttons (bookmarks / highlights / search hits):
    ghost-style text buttons on the button system, not browser defaults. */
-.result-list button{background:transparent;border:1px solid transparent;border-radius:7px;color:var(--pine);cursor:pointer;font-family:var(--font-ui);font-size:15px;font-weight:600;text-align:left;padding:6px 10px;min-height:36px;transition:background var(--dur) var(--ease)}
+.result-list button{background:transparent;border:1px solid transparent;border-radius:8px;color:var(--pine);cursor:pointer;font-family:var(--font-ui);font-size:15px;font-weight:600;text-align:left;padding:6px 10px;min-height:36px;transition:background var(--dur) var(--ease)}
 .result-list button:hover{background:var(--ice-soft)}
 .result-list button:focus-visible{outline:3px solid var(--focus-ring);outline-offset:1px}
 /* JS-generated delete (×) buttons: small danger-ghost squares. */
 .result-list button[aria-label^="Delete"]{width:32px;min-width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;color:var(--danger);font-size:18px;line-height:1}
 .result-list button[aria-label^="Delete"]:hover{background:var(--danger-soft)}
 /* JS-generated TOC buttons: ghost-style, full-width rows. */
-.toc-item,#tocList .toc-item{display:block;width:100%;background:transparent;border:1px solid transparent;border-radius:7px;color:var(--pine);cursor:pointer;font-family:var(--font-ui);font-size:15px;font-weight:600;text-align:left;padding:8px 10px;min-height:36px;transition:background var(--dur) var(--ease)}
+.toc-item,#tocList .toc-item{display:block;width:100%;background:transparent;border:1px solid transparent;border-radius:8px;color:var(--pine);cursor:pointer;font-family:var(--font-ui);font-size:15px;font-weight:600;text-align:left;padding:8px 10px;min-height:36px;transition:background var(--dur) var(--ease)}
 .toc-item:hover,#tocList .toc-item:hover{background:var(--ice-soft)}
 .toc-item:focus-visible,#tocList .toc-item:focus-visible{outline:3px solid var(--focus-ring);outline-offset:1px}
 #tocList ul{list-style:none;padding:0;margin:0}
@@ -372,14 +437,21 @@ body.dark .result-list li{border-color:#2C4237}
 .reader-stage[data-theme="dark"]{background:#0D1F19}
 .reader-stage[data-theme="paper"]{background:#F3F5F1}
 .reader-stage[data-theme="light"]{background:#FCFDFB}
-.smart-view{max-width:680px;margin:0 auto;padding:var(--reader-margin,24px);background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--shadow-sm);height:72vh;overflow-y:auto;font-family:"Noto Serif Bengali",Georgia,serif;overflow-wrap:break-word;word-break:normal}
+.smart-view{max-width:680px;margin:0 auto;padding:var(--reader-margin,24px);background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--shadow-sm);height:72vh;overflow-y:auto;font-family:"Noto Serif Bengali",Georgia,serif;overflow-wrap:break-word;word-break:normal;text-wrap:pretty;line-height:1.7}
 .smart-view.font-sans{font-family:"Noto Sans Bengali",system-ui,sans-serif}
 .smart-view p{margin:0 0 var(--reader-para,12px)}
-.smart-view .smart-head{font-size:1.25em;margin:1.2em 0 .5em}
+.smart-view .smart-head{font-size:1.25em;margin:1.2em 0 .5em;color:var(--pine);line-height:1.3}
 .smart-view .smart-page-no{text-align:center;color:var(--muted);font-size:.85em;margin-top:24px}
+.smart-view .smart-page-no::before{content:"";display:block;width:48px;height:2px;background:var(--amber);margin:0 auto 10px;border-radius:2px}
 .smart-view .smart-loading{color:var(--muted)}
-.reader-stage[data-theme="sepia"] .smart-view{background:#F5EEDD;color:#433422}
+/* Reading themes — calm, solid surfaces (never a photo, never a
+   texture behind text). Sepia is warm paper, Night is charcoal-green. */
+.reader-stage[data-theme="sepia"] .smart-view{background:#F5EEDD;color:#433422;border-color:#D8CDB2}
+.reader-stage[data-theme="sepia"] .smart-view .smart-head{color:#433422}
 .reader-stage[data-theme="dark"] .smart-view{background:#152A22;color:#E8EDE7;border-color:#2C4237}
+.reader-stage[data-theme="dark"] .smart-view .smart-head{color:#E8EDE7}
+.reader-stage[data-theme="paper"] .smart-view{background:#F7F4EC;color:#202522}
+.reader-stage[data-theme="light"] .smart-view{background:#FCFDFB;color:#1B2320}
 .smart-note{max-width:680px;margin:10px auto 0}
 .thumb-strip-wrap{margin:16px 0}
 .thumb-strip{display:flex;gap:8px;overflow-x:auto;padding:6px 2px}
@@ -485,4 +557,63 @@ input[type=file]{max-width:100%}
   nav a{margin-left:12px;font-size:14px}
   .container{padding:12px}
   .mode-switch button{font-size:12px;padding:0 6px}
+}
+
+/* ============================================================
+   MOBILE EXPERIENCE (2026-12-02, creative agent 8) —
+   thumb-friendly phones: bottom navigation, 44px touch
+   targets, swipe on the single-page view. Builds on the
+   2026-12-02 responsive-fit fix (mode-switch, reader-title,
+   grid minmax, overflow-x:clip) — nothing there is changed.
+   Motion: transform/opacity only; the prefers-reduced-motion
+   block above still kills it.
+   ============================================================ */
+
+/* Bottom navigation — mobile only (hidden from 761px up, where the
+   header nav serves the same three pages). Fixed to the bottom edge
+   so the thumb reaches it one-handed; safe-area inset keeps it clear
+   of the phone's home indicator. Icon + text label, never icon-only;
+   the current page is marked with aria-current and a pine top rule. */
+.mobile-nav{display:none}
+@media(max-width:760px){
+  .mobile-nav{
+    display:flex;position:fixed;left:0;right:0;bottom:0;z-index:60;
+    background:var(--surface);border-top:1px solid var(--border-strong);
+    box-shadow:0 -2px 10px rgba(14,42,34,.08);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  .mobile-nav a{
+    position:relative;flex:1 1 0;min-width:0;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    min-height:56px;padding:6px 2px 8px;
+    color:var(--muted);font-size:12px;font-weight:600;line-height:1.2;text-align:center;
+  }
+  .mobile-nav a:hover{color:var(--pine);text-decoration:none}
+  .mobile-nav a svg{flex:none}
+  .mobile-nav a[aria-current="page"]{color:var(--pine)}
+  .mobile-nav a[aria-current="page"]::before{
+    content:"";position:absolute;top:0;left:22%;right:22%;height:3px;
+    border-radius:0 0 3px 3px;background:var(--pine);
+  }
+  /* Room for the fixed nav: the footer and the last content must
+     never hide underneath it. */
+  body{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+  /* Reader toolbar buttons are .btn-sm (36px) — below the 44px
+     minimum touch target. Promote them on touch screens, same as
+     the main platform (DESIGN-V2 §1.2: small promotes to medium
+     on mobile). The mode switch grows to 44px with them. */
+  .toolbar .btn,.reader-toolbar .btn-sm{min-height:44px;height:auto;padding-top:8px;padding-bottom:8px}
+  .btn-icon{width:44px;min-width:44px;height:44px;min-height:44px}
+  .mode-switch{height:44px}
+  .mode-switch button{height:44px}
+  /* Single-page view: horizontal swipe turns the page (reader.js);
+     vertical scrolling stays untouched. */
+  .page-wrap{touch-action:pan-y}
+}
+@media(max-width:480px){
+  /* Two-page flipbook spread at 360px: each page is ~150px wide.
+     It still fits (no overflow), but keep the stage shorter so the
+     page-turn hint and the next controls stay on screen. A true
+     single-page flipbook needs JS spread logic — noted as remaining. */
+  .flip-stage{height:48vh;min-height:280px}
 }
