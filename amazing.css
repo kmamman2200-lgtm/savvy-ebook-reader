@@ -1,0 +1,78 @@
+/* ============================================================
+   AMAZING FEATURES (2026-12-02) — additive wow layer.
+   Everything here is NEW: no existing rule is edited, and every
+   class starts with .amazing- (except the streak-lights restyle
+   and the focus-mode body class, which only restyle what the
+   reader already renders). All motion is transform/opacity
+   only and is killed under prefers-reduced-motion at the end.
+   Colours reuse the site tokens: --pine, --emerald, --amber,
+   --ivory, --surface, --text, --muted, --border, --ok.
+   ============================================================ */
+
+/* ---------- A1 · Finish celebration overlay ---------- */
+.amazing-finish{position:fixed;inset:0;z-index:140;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,31,25,.55)}
+.amazing-finish[hidden]{display:none}
+.amazing-finish-card{position:relative;max-width:26rem;width:100%;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.35);padding:28px 24px 24px;text-align:center;animation:amazing-pop 350ms var(--ease) both}
+.amazing-finish-card h2{font-family:var(--font-display);font-size:1.5rem;line-height:1.25;margin:0 0 8px;color:var(--pine)}
+.amazing-finish-card p{margin:0 0 16px;color:var(--muted);line-height:1.55}
+.amazing-finish-rule{width:56px;height:3px;margin:0 auto 16px;background:var(--amber);border-radius:2px}
+.amazing-finish-card .btn-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+@keyframes amazing-pop{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+/* Confetti pieces: tiny gold/emerald/sage rectangles that fall and
+   spin (transform/opacity only). pointer-events:none so they never
+   block the card's buttons. */
+.amazing-confetti{position:fixed;inset:0;z-index:139;overflow:hidden;pointer-events:none}
+.amazing-confetti i{position:absolute;top:-14px;width:9px;height:14px;border-radius:2px;opacity:.95;animation:amazing-fall 2.6s var(--ease) forwards}
+@keyframes amazing-fall{to{transform:translateY(105vh) rotate(540deg);opacity:0}}
+
+/* ---------- A2 · Focus mode (PDF Smart Reading) ---------- */
+/* Only the bright paragraph stays full-strength; every other
+   paragraph in the Smart view fades to a whisper. Headings keep a
+   little more presence so the page still has shape. */
+.amazing-focus #smartView p{opacity:.16;transition:opacity 300ms var(--ease)}
+.amazing-focus #smartView p.focus-bright{opacity:1}
+.amazing-focus #smartView h3.smart-head{opacity:.45;transition:opacity 300ms var(--ease)}
+.amazing-focus #smartView h3.smart-head.focus-bright{opacity:1}
+
+/* ---------- A3 · Today's reading-goal ring (home) ---------- */
+.amazing-goal{margin-top:16px;padding-top:16px;border-top:1px solid var(--border);display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.amazing-goal-ring{position:relative;width:76px;height:76px;flex:none}
+.amazing-goal-ring svg{width:76px;height:76px;transform:rotate(-90deg)}
+.amazing-goal-ring .ring-bg{fill:none;stroke:var(--border);stroke-width:7}
+.amazing-goal-ring .ring-fg{fill:none;stroke:var(--amber-dark);stroke-width:7;stroke-linecap:round;transition:stroke-dashoffset 600ms var(--ease)}
+.amazing-goal-num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.amazing-goal-num strong{font-size:1.15rem;color:var(--text)}
+.amazing-goal-num span{font-size:.68rem;color:var(--muted)}
+.amazing-goal-body{flex:1;min-width:180px}
+.amazing-goal-body p{margin:0 0 8px;line-height:1.5}
+.amazing-goal-btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.amazing-goal-btns .btn[aria-pressed="true"]{background:var(--pine);color:#fff;border-color:var(--pine)}
+
+/* ---------- A4 · Quote card (from the reader's own highlight) ---------- */
+.amazing-quote-status{font-size:.85rem;color:var(--muted)}
+.amazing-card-modal{position:fixed;inset:0;z-index:140;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,31,25,.6)}
+.amazing-card-modal[hidden]{display:none}
+.amazing-card-box{max-width:30rem;width:100%;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.35);padding:20px;animation:amazing-pop 300ms var(--ease) both}
+.amazing-card-box img{width:100%;height:auto;display:block;border-radius:8px;margin-bottom:14px}
+.amazing-card-box p{margin:0 0 14px;color:var(--muted);line-height:1.5;font-size:.92rem}
+.amazing-card-box .btn-row{display:flex;gap:10px;flex-wrap:wrap}
+
+/* ---------- A5 · Streak as lights in the library room ---------- */
+/* The week dots become little windows: dark frames, and a warm lit
+   window (gold glow) on every day actually read. Unread days stay
+   dark glass. Same markup from app.js — pure restyle, no new data. */
+.week-dots li{border-radius:6px 6px 3px 3px;border:1.5px solid var(--border-strong);background:#22332c;box-shadow:inset 0 0 0 2px rgba(252,253,251,.12)}
+.week-dots li.is-read{background:linear-gradient(180deg,#f3d98b,#d9a441);border-color:#8a6a24;color:#3a2c07;box-shadow:0 0 14px rgba(217,164,65,.75),inset 0 0 0 2px rgba(255,255,255,.35)}
+
+/* ---------- A6 · Offline badge ---------- */
+.amazing-offline-badge{position:fixed;right:12px;bottom:76px;z-index:95;max-width:calc(100vw - 24px);background:var(--pine);color:#f4f7f3;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:8px 14px;font-size:.85rem;line-height:1.35;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.amazing-offline-badge[hidden]{display:none}
+@media(max-width:760px){.amazing-offline-badge{bottom:84px}}
+
+/* ---------- Reduced motion: everything still ---------- */
+@media (prefers-reduced-motion:reduce){
+  .amazing-finish-card,.amazing-card-box{animation:none}
+  .amazing-confetti{display:none}
+  .amazing-focus #smartView p,.amazing-focus #smartView h3.smart-head{transition:none}
+  .amazing-goal-ring .ring-fg{transition:none}
+}
