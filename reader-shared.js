@@ -367,6 +367,39 @@
       return (r && typeof r.catch === 'function') ? r : Promise.resolve();
     } catch (e) { return Promise.reject(e); }
   }
+  // ---- Slim toolbar: "Aa / Settings" popover (2026-12-02) --------------
+  // One toggle button in the slim bar opens the popover that holds
+  // every displaced control (same ids, so reader.js / epub.js wiring
+  // is untouched). Closes on a second tap, on Escape, on a click
+  // outside, when a reader panel opens (Contents / Search /
+  // Bookmarks), and when the toolbar auto-hides mid-read. No-ops
+  // when the slim bar is absent (e.g. the home page).
+  function wireSettingsPopover() {
+    var btn = document.getElementById('settingsBtn');
+    var pop = document.getElementById('settingsPopover');
+    if (!btn || !pop) return;
+    function setOpen(open) {
+      pop.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    btn.addEventListener('click', function (e) { e.stopPropagation(); setOpen(pop.hidden); });
+    document.addEventListener('click', function (e) {
+      if (!pop.hidden && !pop.contains(e.target) && e.target !== btn) setOpen(false);
+    });
+    document.addEventListener('click', function (e) {
+      if (!pop.hidden && e.target.closest && e.target.closest('#tocBtn,#searchBtn,#notesBtn')) setOpen(false);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !pop.hidden) { setOpen(false); btn.focus(); }
+    });
+    var bar = document.getElementById('readerToolbar');
+    if (bar && window.MutationObserver) {
+      new MutationObserver(function () {
+        if (bar.classList.contains('auto-hidden') && !pop.hidden) setOpen(false);
+      }).observe(bar, { attributes: true, attributeFilter: ['class'] });
+    }
+  }
+  wireSettingsPopover();
   global.SavvyReader = {
     loadPrefs: loadPrefs, savePrefs: savePrefs, DEFAULT_PREFS: DEFAULT_PREFS,
     READING_PRESETS: READING_PRESETS, presetFor: presetFor,
