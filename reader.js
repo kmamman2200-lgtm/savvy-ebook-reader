@@ -615,7 +615,10 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
   // Theme / font settings
-  $('themeBtn').onclick = function () {
+  // Slim toolbar (2026-12-02): the duplicate Theme button is gone —
+  // themeSelect in the Aa Settings popover is the one theme control.
+  // Guarded so a missing button can never break the wiring below.
+  var themeBtn = $('themeBtn'); if (themeBtn) themeBtn.onclick = function () {
     var order = ['light', 'sepia', 'dark', 'paper'];
     prefs.theme = order[(order.indexOf(prefs.theme) + 1) % order.length];
     applyPrefs(); applyThemeToStage();
