@@ -4,6 +4,19 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="SAVVY Publications — a free premium ebook reader. Read PDF, EPUB and ebook books page by page or as a flipbook, offline, with bookmarks and watermark protection.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SAVVY Publications">
+<meta property="og:title" content="SAVVY Publications — Premium Ebook Reader (PDF • EPUB • Ebook)">
+<meta property="og:description" content="Read PDF, EPUB and ebook books — page by page, or as a flipbook — free, offline, no account needed.">
+<meta property="og:url" content="https://kmamman2200-lgtm.github.io/savvy-ebook-reader/">
+<meta property="og:image" content="https://kmamman2200-lgtm.github.io/savvy-ebook-reader/images/og/og-home.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SAVVY Publications — Read SAVVY books anywhere, even offline, over a snowy mountain peak at dawn">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="SAVVY Publications — Premium Ebook Reader (PDF • EPUB • Ebook)">
+<meta name="twitter:description" content="Read PDF, EPUB and ebook books — page by page, or as a flipbook — free, offline, no account needed.">
+<meta name="twitter:image" content="https://kmamman2200-lgtm.github.io/savvy-ebook-reader/images/og/og-home.jpg">
 <meta name="theme-color" content="#0E2A22">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,11 +25,12 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to main content</a>
 <header>
   <div class="logo">SAVVY <span>Publications</span><small>Premium Ebook Reader</small></div>
   <nav><a href="index.html">Home</a> <a href="reader.html">Reader</a> <a href="epub.html">EPUB</a></nav>
 </header>
-<main class="container">
+<main class="container" id="main">
   <!-- First-visit onboarding (2026-12-02): a dismissible welcome that
        never blocks the page — a normal in-flow banner, not a modal or
        overlay. Dismissal is remembered in localStorage
@@ -48,6 +62,7 @@
       <div class="hero-actions">
         <a class="btn btn-primary-on-dark btn-lg" href="#upload">Upload a book to read</a>
         <a class="btn btn-ghost btn-lg" href="reader.html">Open Reader →</a>
+        <button class="btn btn-ghost btn-lg" type="button" data-share="reader">Share this reader</button>
       </div>
       <p class="hero-note">Free • Offline reading • No account needed • Watermark protected</p>
       <a class="hero-scroll-cue" href="#how-title">See how it works
@@ -55,13 +70,24 @@
       </a>
     </div>
     <figure class="hero-photo">
-      <img src="images/nature-v2/green-hill-valley-reader.jpg" alt="A reader sitting on a grassy hillside, reading a book with green mountains behind her" width="1125" height="750" fetchpriority="high">
+      <img src="images/nature-v2/green-hill-valley-reader.jpg" alt="A reader sitting on a grassy hillside, reading a book, with green hills behind" width="2240" height="1120" fetchpriority="high" decoding="async">
       <div class="hero-mist" aria-hidden="true"></div>
       <figcaption>Reading, out in the hills</figcaption>
     </figure>
   </section>
 
   <div class="notice"><strong>How upload works — please read:</strong> When you choose a PDF or EPUB below, the file is read <strong>in your own browser only</strong>. It is <strong>not sent to any server</strong> — there is no server here, this is a free static site. The book is saved in <strong>your browser's own storage (IndexedDB)</strong> on this device, so you can read it offline later on this same device and browser. If you clear your browser data, or use another device, you will need to upload the file again. This is local-browser reading only for now.</div>
+
+<!-- Engagement loop: pick up where you left off + your reading streak.
+     Both are built from real data saved in THIS browser only: the last
+     page of each saved book, and the days you actually read a page.
+     With no reading yet, this shows an honest empty state — no streak
+     or progress is ever invented. -->
+<section class="card" id="continueSection" aria-labelledby="continue-title">
+<h2 id="continue-title">Pick up where you left off</h2>
+<div id="continueReading"><p class="muted">Loading your saved books…</p></div>
+<div id="streakBox" class="streak-box" aria-label="Your reading streak"></div>
+</section>
 
   <!-- Free sample — instant value, zero friction. These are the reader's
        own sample files already on this site (test-books/); tapping one
@@ -105,58 +131,68 @@
     <div class="nature-strip">
       <article class="nature-card">
         <figure>
-          <img src="images/nature-v2/snow-peak-hiker-hero.jpg" alt="Silhouette of a hiker walking towards a snowy mountain peak" width="500" height="750" loading="lazy">
+          <img src="images/nature-v2/snow-peak-hiker-hero.jpg" alt="Silhouette of a hiker walking towards a snowy mountain peak" width="2048" height="1152" loading="lazy" decoding="async">
           <figcaption><strong>Over the ridge</strong><span>Hiker on a snowy peak</span></figcaption>
         </figure>
       </article>
       <article class="nature-card">
         <figure>
-          <img src="images/nature-v2/mountain-lake-dawn.jpg" alt="A still mountain lake at dawn, snow peaks reflected in the water, pine shores and mist" width="500" height="750" loading="lazy">
+          <img src="images/nature-v2/mountain-lake-dawn.jpg" alt="A still mountain lake at dawn, snow peaks reflected in the water, pine shores and mist" width="2048" height="1152" loading="lazy" decoding="async">
           <figcaption><strong>Beside the lake</strong><span>Quiet water, mountains behind</span></figcaption>
         </figure>
       </article>
       <article class="nature-card">
         <figure>
-          <img src="images/nature-v2/glacier-ice-detail.jpg" alt="Glacier ice at first light — deep blue crevasses" width="1124" height="750" loading="lazy">
-          <figcaption><strong>At first light</strong><span>Glacier ice at first light — deep blue crevasses</span></figcaption>
+          <img src="images/nature-v2/glacier-ice-detail.jpg" alt="Glacier ice at first light — deep blue crevasses" width="2048" height="1152" loading="lazy" decoding="async">
+          <figcaption><strong>At first light</strong><span>Deep blue crevasses in first light</span></figcaption>
         </figure>
       </article>
     </div>
   </section>
 
   <section id="library" aria-labelledby="featured-title">
-    <h2 id="featured-title">Featured books</h2>
-    <p class="muted">These are placeholders. The publisher will replace them with real SAVVY books. No real book titles or authors have been invented here.</p>
+    <h2 id="featured-title">Try the reader — real sample books</h2>
+    <p class="muted">Two real sample files to try the reader with — no account, no upload, saved in this browser only. Tap “Try this sample” and the file is saved in your browser, then the reader opens. Real SAVVY books will take their place when the publisher adds them.</p>
     <div class="cat-row" role="group" aria-label="Filter books by format">
       <button class="cat-chip active" data-cat="all" type="button">All</button>
       <button class="cat-chip" data-cat="pdf" type="button">PDF</button>
       <button class="cat-chip" data-cat="epub" type="button">EPUB</button>
       <button class="cat-chip" data-cat="free" type="button">Free to read</button>
     </div>
-    <p class="muted" id="catNote">Showing all books. A full Library with search, filter and sort is coming in the next part.</p>
+    <p class="muted" id="catNote">Showing all books.</p>
     <div class="grid featured-grid">
       <article class="book featured" data-format="pdf" data-price="free">
-        <div class="book-cover">Sample Book 1</div>
+        <div class="book-cover">Sample book — PDF</div>
         <div class="book-body">
           <span class="format-badge small">PDF</span>
           <span class="format-badge small free">Free to read</span>
-          <h3>Sample Book 1</h3>
-          <p class="muted">Placeholder — publisher will replace this card with a real book.</p>
-          <a class="btn btn-secondary" href="reader.html">Read sample →</a>
+          <h3>Sample book — PDF (3 pages)</h3>
+          <p class="muted">A real 3-page sample PDF. Try page-by-page and flipbook reading — saved in this browser only, never uploaded.</p>
+          <button class="btn btn-secondary" type="button" data-sample="pdf">Try this sample →</button>
+          <p class="muted sample-status" id="sampleStatusPdf" aria-live="polite"></p>
         </div>
       </article>
       <article class="book featured" data-format="epub" data-price="free">
-        <div class="book-cover two">Sample Book 2</div>
+        <div class="book-cover two">Sample book — EPUB</div>
         <div class="book-body">
           <span class="format-badge small">EPUB</span>
           <span class="format-badge small free">Free to read</span>
-          <h3>Sample Book 2</h3>
-          <p class="muted">Placeholder — publisher will replace this card with a real book.</p>
-          <a class="btn btn-secondary" href="epub.html">Read sample →</a>
+          <h3>Sample book — EPUB (2 chapters)</h3>
+          <p class="muted">A real 2-chapter sample EPUB. Try Smart Reading, Original Page and Flipbook modes — saved in this browser only, never uploaded.</p>
+          <button class="btn btn-secondary" type="button" data-sample="epub">Try this sample →</button>
+          <p class="muted sample-status" id="sampleStatusEpub" aria-live="polite"></p>
         </div>
       </article>
     </div>
-    <!-- Full Library with search, filter and sort is coming in the next part (Part 3) — no link to it yet, because it does not exist. -->
+    <div class="keep-exploring">
+      <h3>Keep exploring</h3>
+      <p class="muted">Tried a sample? Your saved books are just below — or open a reader directly.</p>
+      <p class="btn-row">
+        <a class="btn btn-secondary" href="#saved-library">My saved books ↓</a>
+        <a class="btn btn-ghost" href="reader.html">Open PDF reader →</a>
+        <a class="btn btn-ghost" href="epub.html">Open EPUB reader →</a>
+      </p>
+    </div>
   </section>
 
   <section aria-labelledby="why-title">
@@ -170,7 +206,7 @@
       <article class="why-card">
         <h3>Flipbook pages</h3>
         <p class="muted">Turn pages like a real book, with a page-flip animation — for PDF and EPUB.</p>
-        <p class="limit">Flipbook mode is live in the readers (Phase 06) — for PDF and EPUB.</p>
+        <p class="limit">Flipbook mode works in both readers — for PDF and EPUB.</p>
       </article>
       <article class="why-card">
         <h3>Watermark protection</h3>
@@ -195,10 +231,11 @@
       <span class="eyebrow">A quiet hour</span>
       <h2 id="moment-title">Slow reading, wherever the day finds you</h2>
       <p class="muted">Your last page is saved in this browser, so a quiet hour under a tree and a quiet hour at home pick up on the same page — even with no internet.</p>
-      <p><a class="btn btn-secondary" href="#upload">Upload a book to read</a></p>
+      <p class="muted">Reading is better shared: send the reader to a friend and they can open it free, with no account. Reader reviews will appear on this site only once real readers have left them — nothing here is made up, and no reader counts are shown because none are collected.</p>
+      <p class="btn-row"><a class="btn btn-secondary" href="#upload">Upload a book to read</a> <button class="btn btn-ghost" type="button" data-share="reader">Share this reader</button></p>
     </div>
     <figure class="reading-moment-photo">
-      <img src="images/nature-v2/warm-reading-nature.jpg" alt="A reader under a tree by a lake at golden hour, seen from behind, book open" width="2048" height="1152" loading="lazy">
+      <img src="images/nature-v2/warm-reading-nature.jpg" alt="A reader under a tree by a lake at golden hour, seen from behind, book open" width="2048" height="1152" loading="lazy" decoding="async">
       <figcaption>Golden hour, one quiet page at a time</figcaption>
     </figure>
   </section>
@@ -216,14 +253,63 @@
       <button class="btn btn-primary btn-lg" id="uploadBtn">Save book &amp; open Reader</button>
       <p id="uploadStatus" class="muted"></p>
     </div>
-    <h3>Your saved books (this browser only)</h3>
+  </section>
+
+  <!-- Your saved books — the on-page library: search, format filter and
+       sort over the books saved in this browser (uploads + samples),
+       with continue-reading progress from real stored progress. No
+       dead ends: the empty state offers a sample book or an upload. -->
+  <section class="card" id="saved-library" aria-labelledby="saved-title">
+    <h2 id="saved-title">Your saved books (this browser only)</h2>
+    <p class="muted">Books you uploaded or tried as samples, saved in this browser. Search, filter and sort them — and pick up where you left off. Nothing here leaves your device.</p>
+    <div class="library-controls">
+      <div class="library-search">
+        <label for="savedSearch">Search saved books</label>
+        <input type="text" id="savedSearch" placeholder="Search by file name" autocomplete="off">
+      </div>
+      <div>
+        <label for="savedFormat">Format</label>
+        <select id="savedFormat">
+          <option value="all">All formats</option>
+          <option value="pdf">PDF</option>
+          <option value="epub">EPUB</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div>
+        <label for="savedSort">Sort</label>
+        <select id="savedSort">
+          <option value="recent">Recently saved</option>
+          <option value="name">Name A–Z</option>
+          <option value="progress">In progress first</option>
+        </select>
+      </div>
+    </div>
     <div id="savedList"><p class="muted">No books saved in this browser yet.</p></div>
-    <button class="btn btn-danger" id="clearBtn">Clear saved books</button>
+    <p class="btn-row saved-actions">
+      <a class="btn btn-secondary" href="#upload">Upload a book ↑</a>
+      <button class="btn btn-danger" id="clearBtn">Clear saved books</button>
+    </p>
+  </section>
+
+  <!-- Engagement loop: my collections — reader-made shelves for the books
+       saved in this browser. Nothing is pre-filled; a collection holds real
+       saved books only, and it lives in this browser only. -->
+  <section class="card" id="collectionsSection" aria-labelledby="collections-title">
+    <h2 id="collections-title">My collections</h2>
+    <p class="muted">Your own shelves — group your saved books however you like: by subject, by mood, by what to read next. Collections are saved in this browser only and do not sync to other devices.</p>
+    <form id="newCollectionForm">
+      <label for="newCollectionName">New collection name</label>
+      <input type="text" id="newCollectionName" placeholder="e.g. BCS prep" maxlength="60">
+      <button class="btn btn-secondary" type="submit">Create collection</button>
+      <span id="collectionMsg" class="muted" role="status"></span>
+    </form>
+    <div id="collectionsList"><p class="muted">No collections yet.</p></div>
   </section>
 
   <section class="card" aria-labelledby="reviews-title">
     <h2 id="reviews-title">Reader reviews — coming soon</h2>
-    <p class="muted">Reader reviews and star ratings will appear here once real readers have read and rated books on this site. There are no reviews yet, and none have been invented — this space is waiting for the first real reader review.</p>
+    <p class="muted">Reviews and star ratings will appear here once real readers have read and rated books on this site. There are no reviews yet — none have been invented — and this space is waiting for the first real one.</p>
   </section>
 
   <section class="card">
@@ -234,7 +320,7 @@
 
   <section class="card" id="about">
     <h2>About, Contact, Privacy, Terms &amp; FAQ</h2>
-    <p class="muted">These pages are being built in Part 14 of the premium plan: About SAVVY Publications, Contact, Privacy Policy, Terms of Use, and a FAQ. They will be linked here as soon as they exist — no fake pages are linked in the meantime.</p>
+    <p class="muted">About, Contact, Privacy, Terms and a FAQ are being built in Part 14 of the premium plan. They'll be linked here as soon as they exist — no placeholder pages are linked in the meantime.</p>
   </section>
 </main>
 <footer>
@@ -243,10 +329,13 @@
   <span class="muted">Nature imagery: original illustrations generated for SAVVY Publications.</span>
 </footer>
 <script src="anti-screenshot.js"></script>
+<script src="reader-shared.js"></script>
+<script src="reader-shared.js"></script>
 <script src="app.js"></script>
+<script src="share.js"></script>
 <script>
-  // Part 2: category chips filter the featured books on this page.
-  // The full Library with search / filter / sort arrives in Part 3.
+  // Category chips filter the sample books on this page. The saved-books
+  // library below (#saved-library) has its own search / filter / sort.
   document.addEventListener('DOMContentLoaded', () => {
     const chips = document.querySelectorAll('.cat-chip');
     const cards = document.querySelectorAll('.featured-grid .book');
@@ -262,7 +351,7 @@
         card.style.display = match ? '' : 'none';
         if (match) shown++;
       });
-      note.textContent = labels[cat] + (shown === 0 ? ' No books match this filter yet.' : '') + ' A full Library with search, filter and sort is coming in the next part.';
+      note.textContent = labels[cat] + (shown === 0 ? ' No books match this filter yet — try “All”.' : '');
     }));
   });
 </script>
