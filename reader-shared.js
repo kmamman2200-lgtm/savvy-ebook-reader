@@ -73,9 +73,126 @@
   }
   function saveProgress(bookId, pos) {
     try { localStorage.setItem(keyFor(bookId, 'progress'), JSON.stringify(pos)); } catch (e) {}
+    // A real progress save is a real reading day: record it for the
+    // streak (device-local, see below). One day per calendar day, however
+    // many pages. Both the PDF reader and the EPUB reader call this
+    // shared function, so both count — honestly, from real reading only.
+    recordReadingDay();
   }
   function loadProgress(bookId) {
     try { return JSON.parse(localStorage.getItem(keyFor(bookId, 'progress')) || 'null'); } catch (e) { return null; }
+  }
+  // ---- Engagement loops: reading days / streaks (honest, local only) ----
+  // A "reading day" is recorded ONLY here, on a real progress save. No
+  // day, streak or count is ever invented: with no recorded days the
+  // streak is 0 and the home page says so plainly.
+  var DAYS_KEY = 'savvyReader:reading-days.v1';
+  function localDay(d) {
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function getReadingDays() {
+    try {
+      var parsed = JSON.parse(localStorage.getItem(DAYS_KEY) || '[]');
+      if (!Array.isArray(parsed)) return [];
+      var out = [], seen = {};
+      for (var i = 0; i < parsed.length; i++) {
+        var s = parsed[i];
+        if (typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !seen[s]) { seen[s] = true; out.push(s); }
+      }
+      return out.sort();
+    } catch (e) { return []; }
+  }
+  function recordReadingDay(when) {
+    try {
+      var days = getReadingDays();
+      var today = localDay(when || new Date());
+      if (days.indexOf(today) === -1) {
+        days.push(today);
+        days.sort();
+        localStorage.setItem(DAYS_KEY, JSON.stringify(days.slice(-365)));
+      }
+    } catch (e) {}
+  }
+  // Consecutive days ending today — or yesterday, if today has no reading
+  // yet (a reader who read yesterday is still "on a streak" this morning).
+  // Neither today nor yesterday read means the streak is 0.
+  function currentStreak(days, now) {
+    days = days || getReadingDays();
+    var set = {};
+    for (var i = 0; i < days.length; i++) set[days[i]] = true;
+    var cur = now || new Date();
+    cur = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate());
+    if (!set[localDay(cur)]) cur.setDate(cur.getDate() - 1);
+    var streak = 0;
+    while (set[localDay(cur)]) { streak++; cur.setDate(cur.getDate() - 1); }
+    return streak;
+  }
+  // The Monday-to-Sunday week containing today, with real read flags.
+  function weekDays(days, now) {
+    days = days || getReadingDays();
+    var set = {};
+    for (var i = 0; i < days.length; i++) set[days[i]] = true;
+    var labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    var t = now || new Date();
+    var today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+    var monday = new Date(today);
+    monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+    var out = [];
+    for (var i = 0; i < 7; i++) {
+      var d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      var date = localDay(d);
+      out.push({ date: date, label: labels[i], read: !!set[date] });
+    }
+    return out;
+  }
+  // ---- Engagement loops: collections (reader-made shelves, local only) ----
+  // A collection is a named shelf of the reader's own saved books, created
+  // by the reader on this device. Nothing is pre-filled or suggested.
+  var COLLECTIONS_KEY = 'savvyReaderCollections.v1';
+  function loadCollections() {
+    try {
+      var parsed = JSON.parse(localStorage.getItem(COLLECTIONS_KEY) || '[]');
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(function (c) { return c && typeof c.id === 'string' && typeof c.name === 'string' && Array.isArray(c.books); });
+    } catch (e) { return []; }
+  }
+  function saveCollections(list) {
+    try { localStorage.setItem(COLLECTIONS_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+  function createCollection(name) {
+    var clean = String(name || '').trim().slice(0, 60);
+    if (!clean) return null;
+    var list = loadCollections();
+    for (var i = 0; i < list.length; i++) if (list[i].name.toLowerCase() === clean.toLowerCase()) return null;
+    var col = { id: 'col-' + Date.now(), name: clean, createdAt: new Date().toISOString(), books: [] };
+    list.push(col);
+    saveCollections(list);
+    return col;
+  }
+  function deleteCollection(id) {
+    saveCollections(loadCollections().filter(function (c) { return c.id !== id; }));
+  }
+  function addBookToCollection(id, book) {
+    var list = loadCollections();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id !== id) continue;
+      for (var j = 0; j < list[i].books.length; j++) if (list[i].books[j].bookId === book.bookId) return false;
+      list[i].books.unshift({ bookId: book.bookId, name: book.name || '', addedAt: new Date().toISOString() });
+      saveCollections(list);
+      return true;
+    }
+    return false;
+  }
+  function removeBookFromCollection(id, bookId) {
+    var list = loadCollections();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id !== id) continue;
+      list[i].books = list[i].books.filter(function (b) { return b.bookId !== bookId; });
+      saveCollections(list);
+      return;
+    }
   }
   // Legacy PDF key (savvyLastPage:<id>) — still honoured on first load.
   function legacyPage(bookId) {
@@ -183,6 +300,39 @@
       src.connect(f); f.connect(audioCtx.destination); src.start();
     } catch (e) {}
   }
+  // ---- Toast (micro-interactions, 2026-12-02) -------------------------
+  // Small confirmation for a real action ("Bookmarked page 4",
+  // "Saved in this browser"). One toast at a time, fixed bottom-centre,
+  // role="status" so screen readers announce it. Slides up + fades in
+  // (transform/opacity only, 250ms); auto-dismisses after ~3.2s with a
+  // 200ms exit. All motion is off under prefers-reduced-motion via the
+  // global kill-switch in styles.css. No fake data: call it only after
+  // the action really succeeded.
+  var toastEl = null, toastHide = null, toastClear = null;
+  function showToast(msg, kind) {
+    if (!msg) return;
+    try {
+      if (!toastEl) {
+        toastEl = document.createElement('div');
+        toastEl.setAttribute('role', 'status');
+        toastEl.setAttribute('aria-live', 'polite');
+        document.body.appendChild(toastEl);
+      }
+      clearTimeout(toastHide); clearTimeout(toastClear);
+      toastEl.className = 'toast' + (kind === 'success' ? ' toast--success' : '');
+      toastEl.innerHTML = '';
+      if (kind === 'success') {
+        var check = document.createElement('span');
+        check.className = 'toast-check'; check.setAttribute('aria-hidden', 'true');
+        toastEl.appendChild(check);
+      }
+      toastEl.appendChild(document.createTextNode(msg));
+      toastHide = setTimeout(function () {
+        toastEl.classList.add('toast--leaving');
+        toastClear = setTimeout(function () { if (toastEl) { toastEl.className = ''; toastEl.innerHTML = ''; } }, 220);
+      }, 3200);
+    } catch (e) {}
+  }
   global.SavvyReader = {
     loadPrefs: loadPrefs, savePrefs: savePrefs, DEFAULT_PREFS: DEFAULT_PREFS,
     READING_PRESETS: READING_PRESETS, presetFor: presetFor,
@@ -192,6 +342,13 @@
     watermarkText: watermarkText, fillWatermark: fillWatermark,
     loadSavedBook: loadSavedBook, escapeHtml: escapeHtml,
     saveBookFile: saveBookFile, adoptLegacyState: adoptLegacyState,
-    reducedMotion: reducedMotion, playTurnSound: playTurnSound
+    reducedMotion: reducedMotion, playTurnSound: playTurnSound,
+    toast: showToast,
+    getReadingDays: getReadingDays, recordReadingDay: recordReadingDay,
+    currentStreak: currentStreak, weekDays: weekDays,
+    DAYS_KEY: DAYS_KEY, COLLECTIONS_KEY: COLLECTIONS_KEY,
+    loadCollections: loadCollections, createCollection: createCollection,
+    deleteCollection: deleteCollection, addBookToCollection: addBookToCollection,
+    removeBookFromCollection: removeBookFromCollection
   };
 })(window);
