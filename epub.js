@@ -516,7 +516,10 @@ document.addEventListener('DOMContentLoaded', function () {
   $('zoomOut').onclick = function () { if (mode === 'smart') { prefs.fontSize = Math.max(prefs.fontSize - 2, 14); applyPrefs(); } };
   var fsBtn = $('fullscreenBtn'); if (fsBtn) { fsBtn.onclick = toggleFullscreen; fsBtn.setAttribute('aria-pressed', 'false'); }
   ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(function (ev) { document.addEventListener(ev, onFullscreenChange); });
-  $('themeBtn').onclick = function () {
+  // Slim toolbar (2026-12-02): the duplicate Theme button is gone —
+  // themeSelect in the Aa Settings popover is the one theme control.
+  // Guarded so a missing button can never break the wiring below.
+  var themeBtn = $('themeBtn'); if (themeBtn) themeBtn.onclick = function () {
     var order = ['light', 'sepia', 'dark', 'paper'];
     prefs.theme = order[(order.indexOf(prefs.theme) + 1) % order.length];
     applyPrefs();
