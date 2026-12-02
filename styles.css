@@ -1293,3 +1293,72 @@ mark[data-search-mark]{background:#FFB020;color:#202522;border-radius:2px;paddin
    look off as well as be off). */
 .settings-popover input[type=range]:disabled,.settings-popover select:disabled{opacity:.45}
 .settings-note{margin:6px 0 0;font-size:13px}
+
+/* ============================================================
+   FIX AGENT G (2026-12-02) — fullscreen re-entry, chrome
+   reduction, pinch-to-zoom, focus-mode default, slider labels.
+   Appended at the end so no other agent's section is touched.
+   All motion is transform/opacity only and is killed by the
+   global prefers-reduced-motion kill-switch above.
+   ============================================================ */
+
+/* ---- 2 · Reading chrome: while a book is open (body.is-reading,
+   set by reader.js / epub.js setHasBook) the page is the book.
+   The hero banner, site header, progress line, status line,
+   shortcuts/footer text, bottom nav and (by default) the thumbnail
+   strip all go away; the slim toolbar + the floating page pill are
+   the only chrome, and they fade on the idle cycle (see below).
+   Fullscreen already hides everything outside #readerShell; these
+   rules cover the larger win — reading in a normal window. */
+body.is-reading > header{opacity:0;visibility:hidden;max-height:0;padding-top:0;padding-bottom:0;overflow:hidden;border-bottom-width:0;transition:opacity 250ms var(--ease),visibility 250ms,max-height 250ms var(--ease),padding 250ms var(--ease)}
+body.is-reading .reader-band{display:none}
+body.is-reading .progress-wrap,body.is-reading .progress-label{display:none}
+body.is-reading #readerStatus,body.is-reading #epubStatus{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+body.is-reading main > p.muted,body.is-reading .reader-help,body.is-reading .reader-info{display:none}
+body.is-reading > footer{display:none}
+body.is-reading .mobile-nav{display:none}
+body.is-reading .reader-shell:not(.show-thumbs) #thumbStripWrap{display:none}
+
+/* ---- 2 · The fade itself: a hidden bar must NEVER be "covered" ----
+   Root cause of the refused clicks: .auto-hidden used
+   pointer-events:none, so a tap on the faded bar passed through to
+   the page underneath (and could even turn the page) — the click
+   target was fixed at touchstart, before the document-level reveal
+   could show the bar again. The hidden bar now STAYS hit-testable
+   (opacity 0, pointer-events:auto): a tap or hover on its strip
+   reveals it instantly, and the click lands on the button, never
+   through it. The :hover/:focus-within restore above could never
+   fire while pointer-events was none; it can now. Same treatment
+   for the floating pill (.nav-hidden, driven by the same idle
+   timer in reader.js / epub.js revealToolbar). */
+.reader-toolbar.auto-hidden{opacity:0;transform:translateY(-8px);pointer-events:auto}
+.reader-toolbar.auto-hidden:hover,.reader-toolbar.auto-hidden:focus-within{opacity:1;transform:none;pointer-events:auto}
+.float-nav{transition:opacity 250ms var(--ease),transform 250ms var(--ease)}
+.float-nav.nav-hidden{opacity:0;pointer-events:auto;transform:translateX(-50%) translateY(8px)}
+.float-nav.nav-hidden:hover,.float-nav.nav-hidden:focus-within{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ---- 1 · Fullscreen sizing: with the chrome gone the page gets
+   the screen. The old calc(100vh - 150px/190px) left room for a
+   toolbar + progress line that are now faded away; the views grow
+   to the fullscreen height minus one slim bar. */
+.reader-shell:fullscreen,.reader-shell:-webkit-full-screen,.reader-shell:-moz-full-screen{padding:8px 12px 24px}
+.reader-shell.is-fullscreen .reader-stage{padding:12px 8px 24px}
+.reader-shell.is-fullscreen .smart-view{height:calc(100vh - 80px);height:calc(100dvh - 80px);min-height:420px;max-width:760px}
+.reader-shell.is-fullscreen .flip-stage{height:calc(100vh - 90px);height:calc(100dvh - 90px);min-height:420px;max-width:1200px}
+.reader-shell.is-fullscreen .epub-viewer{height:calc(100vh - 80px);height:calc(100dvh - 80px);min-height:480px}
+
+/* ---- 3 · Zoomed Original Page: the wrap scrolls, so a zoomed
+   canvas is never clipped without a way to pan to it. Both scroll
+   directions work by touch while zoomed (touch-action:pan-x pan-y);
+   unzoomed it stays pan-y, so vertical scrolling is untouched. */
+.page-wrap.zoomed{overflow:auto;touch-action:pan-x pan-y}
+.page-wrap.zoomed canvas{display:block;margin:0 auto}
+#flipStage{transform-origin:center center}
+
+/* ---- 3 · Zoom readout badge (created by SavvyReader.showZoomBadge):
+   a small dark pill, centre screen, pointer-transparent, fades after
+   ~900ms. Pine + ivory, amber rule — AA on any theme. */
+.zoom-badge{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);z-index:140;background:#102B24;color:#F4F7F3;border:1px solid #E9C46A;border-radius:999px;padding:8px 16px;font-size:15px;font-weight:700;pointer-events:none;opacity:0;transition:opacity 200ms var(--ease),transform 200ms var(--ease)}
+.zoom-badge.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+@media (prefers-reduced-motion:reduce){.zoom-badge{transition:none}}
+@media(max-width:760px){body.is-reading{padding-bottom:0}}
