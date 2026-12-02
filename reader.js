@@ -4,7 +4,10 @@
 // page proportions, fit/zoom/thumbnails. Mode 3 Flipbook: realistic page-turn
 // animation over rendered canvas pages, PDF only here (EPUB flipbook is in epub.js).
 // Progress, bookmarks, highlights and notes are saved per book in localStorage.
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+// pdf.js is self-hosted under vendor/ (3.11.174) and precached by sw.js,
+// so the worker loads offline too. Guarded: if the library ever fails to
+// load, the reader shows its own error state instead of dying here.
+if (typeof pdfjsLib !== 'undefined') pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
 var S = window.SavvyReader;
 var prefs = S.loadPrefs();
 var pdfDoc = null, pageNum = 1, scale = 1.2, fitMode = 'width';
@@ -79,6 +82,18 @@ function applyPrefs() {
   document.querySelectorAll('[data-preset]').forEach(function (b) {
     b.setAttribute('aria-pressed', b.dataset.preset === activePreset ? 'true' : 'false');
   });
+  // Dead-slider honesty (audit fix #7): font size, font, line height,
+  // margins and the comfort presets only change Smart Reading —
+  // Original and Flipbook render the page as printed (a canvas image),
+  // so there is nothing for them to change. In those modes the controls
+  // are disabled with a plain note, never left looking live. (Zoom
+  // stays live in Original — it is a separate control and it works.)
+  var textSmartOnly = (mode !== 'smart');
+  ['fontMinus', 'fontPlus', 'fontSelect', 'lineHeightRange', 'marginRange'].forEach(function (id) {
+    var el = $(id); if (el) el.disabled = textSmartOnly;
+  });
+  document.querySelectorAll('[data-preset]').forEach(function (b) { b.disabled = textSmartOnly; });
+  var tn = $('textSettingsNote'); if (tn) tn.hidden = !textSmartOnly;
   S.savePrefs(prefs);
 }
 function applyThemeToStage() {
@@ -172,6 +187,17 @@ async function loadPdf(data, name, id, seq) {
   var saved = S.loadProgress(id);
   pageNum = saved && saved.page ? Math.min(saved.page, pdfDoc.numPages) : Math.min(S.legacyPage(id), pdfDoc.numPages);
   try { outline = await pdfDoc.getOutline() || []; } catch (e) { outline = []; }
+  // AUDIT FIX 8: the Smart Reading area's lang comes from THIS book —
+  // a sample of its own first two pages' text. Never a hardcoded 'bn':
+  // an English book must not be read aloud with Bangla pronunciation
+  // rules. No extractable text (scanned PDF) leaves lang unset, so the
+  // page's lang="en" is inherited rather than guessed. pageText caches,
+  // so this sample costs nothing when the pages render.
+  try {
+    var langSample = await pageText(1);
+    if (pdfDoc.numPages > 1) langSample += '\n' + await pageText(2);
+    if (S.applyBookLang) S.applyBookLang($('smartView'), S.detectBookLang ? S.detectBookLang(langSample) : null);
+  } catch (e) {}
   if (seq !== openSeq) return;
   renderTOC(); renderSideLists(); buildThumbs();
   setHasBook(true); // the book really opened: hide the empty state.
@@ -267,7 +293,12 @@ function unwrapMarks(root) {
     parent.removeChild(m);
   });
 }
-function markTextInElement(root, needle, color) {
+function markTextInElement(root, needle, color, attr, cls) {
+  // attr/cls let the search highlight use its own mark
+  // (<mark data-search-mark class="search-mark">) instead of a saved
+  // highlight's <mark data-hl-mark> — the two must never be confused
+  // or unwrapped together. Defaults keep the highlight behaviour.
+  attr = attr || 'data-hl-mark';
   var want = String(needle || '').replace(/\s+/g, ' ').trim();
   if (!want) return false;
   var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
@@ -300,7 +331,8 @@ function markTextInElement(root, needle, color) {
     range.setStart(startNode, startOff);
     range.setEnd(endNode, endOff);
     var mark = document.createElement('mark');
-    mark.setAttribute('data-hl-mark', '');
+    mark.setAttribute(attr, '');
+    if (cls) mark.className = cls;
     if (color) mark.style.background = color;
     range.surroundContents(mark);
     return true;
@@ -332,6 +364,13 @@ async function renderSmartPage(n) {
   var text = await pageText(n);
   div.innerHTML = smartHtmlFor(text) || '<p class="muted">Page ' + n + ' has no extractable text (it may be a scanned image). Switch to Original mode to see it.</p>';
   div.innerHTML += '<p class="smart-page-no">— Page ' + n + ' —</p>';
+  // AUDIT FIX 9: the footer watermark mark is on every Smart page too
+  // — it used to live only inside #pageWrap (Original mode), so the
+  // "watermarked on every page" promise failed in Smart Reading.
+  // Filled from the reader's own name/email at render time; the shared
+  // fillWatermark() refreshes it (via .js-watermark-text) if the name
+  // changes mid-session. Same faint footer mark as Original mode.
+  div.innerHTML += '<p class="page-mark smart-mark" aria-hidden="true"><span class="js-watermark-text">' + S.escapeHtml(S.watermarkText()) + '</span></p>';
   applyHighlightsToPage(div, n); // C2: render stored highlights as <mark>
   smartLoaded[n] = true;
 }
@@ -345,6 +384,7 @@ async function showSmart() {
 // ---- Mode 2: Original Page -------------------------------------------------
 var canvas = null, ctx = null;
 async function renderOriginal(n) {
+  clearSearchOverlay(); // a band from the last search must never sit over a new page
   var page = await pdfDoc.getPage(n);
   var base = page.getViewport({ scale: 1 });
   var wrap = $('pageWrap');
@@ -631,9 +671,43 @@ function openPanel(id) {
   closePanels();
   p.hidden = !wasHidden;
 }
+// ---- In-book search: land ON the match (audit fix #6) -----------------
+// Results used to jump to the page and stop — the match itself was never
+// shown. Now a result jumps to its page AND highlights the match in view:
+// Smart Reading wraps it in a <mark> and scrolls it into view; Original
+// Page draws a translucent amber band over the match on the canvas,
+// positioned from the PDF.js text geometry (verified against the real
+// sample PDF in Node: item.width is in user-space units, so the canvas
+// width is item.width * viewport scale — NOT * tx[0], which would be
+// ~8x too wide — and tx[4]/tx[5] is the baseline point in canvas px).
+// Flipbook pages are canvas snapshots, so the match cannot be
+// highlighted on them: the page turns and the status line says plainly
+// the match is on that page, naming Smart Reading as the way to see it.
+// The panel also shows the real result count, says honestly when the
+// 20-result cap cut the scan short, and offers previous/next match.
+var searchState = { results: [], index: -1, query: '', capped: false };
+function updateSearchCount() {
+  var c = $('searchCount'), row = $('searchNavRow');
+  var n = searchState.results.length;
+  if (row) row.hidden = n === 0;
+  var prev = $('searchPrevBtn'), next = $('searchNextBtn');
+  if (prev) prev.disabled = n === 0;
+  if (next) next.disabled = n === 0;
+  if (!c) return;
+  if (!searchState.query) { c.textContent = ''; return; }
+  if (!n) { c.textContent = 'No matches for "' + searchState.query + '" in this book.'; return; }
+  var pos = searchState.index >= 0
+    ? 'Match ' + (searchState.index + 1) + ' of ' + n
+    : n + ' match' + (n === 1 ? '' : 'es');
+  c.textContent = pos + (searchState.capped ? ' (showing the first 20 — narrow your search to see more)' : '');
+}
 function doSearch(q) {
   var box = $('searchResults'); if (!box) return;
-  q = (q || '').trim(); if (!q) { box.innerHTML = '<li class="muted">Type a word or phrase to search this book.</li>'; return; }
+  q = (q || '').trim();
+  searchState = { results: [], index: -1, query: q, capped: false };
+  clearSearchMarks();
+  updateSearchCount();
+  if (!q) { box.innerHTML = '<li class="muted">Type a word or phrase to search this book.</li>'; return; }
   box.innerHTML = '<li class="muted">Searching…</li>';
   var needle = q.toLowerCase(), found = [], n = 1;
   (async function scan() {
@@ -644,13 +718,114 @@ function doSearch(q) {
       n++;
       if (n % 5 === 0) await new Promise(function (r) { setTimeout(r, 0); }); // keep UI responsive
     }
-    box.innerHTML = found.length ? found.map(function (f) {
-      return '<li><button data-search-page="' + f.page + '">Page ' + f.page + ' — ' + S.escapeHtml(f.snippet) + '</button></li>';
-    }).join('') : '<li class="muted">No matches for “' + S.escapeHtml(q) + '” in this book.</li>';
-    box.querySelectorAll('[data-search-page]').forEach(function (b) {
-      b.addEventListener('click', function () { goTo(parseInt(b.dataset.searchPage, 10)); closePanels(); });
+    searchState.results = found;
+    searchState.capped = found.length >= 20 && n <= pdfDoc.numPages;
+    box.innerHTML = found.length ? found.map(function (f, idx) {
+      return '<li><button data-search-idx="' + idx + '">Page ' + f.page + ' — ' + S.escapeHtml(f.snippet) + '</button></li>';
+    }).join('') : '<li class="muted">No matches for "' + S.escapeHtml(q) + '" in this book.</li>';
+    box.querySelectorAll('[data-search-idx]').forEach(function (b) {
+      b.addEventListener('click', function () { jumpToSearchMatch(parseInt(b.dataset.searchIdx, 10)); });
     });
+    updateSearchCount();
   })();
+}
+function jumpToSearchMatch(i) {
+  var list = searchState.results;
+  if (!list.length) return;
+  searchState.index = ((i % list.length) + list.length) % list.length;
+  var r = list[searchState.index];
+  updateSearchCount();
+  closePanels();
+  goTo(r.page).then(function () { highlightSearchMatch(r); });
+}
+function highlightSearchMatch(r) {
+  if (!r || !pdfDoc) return;
+  var needle = searchState.query;
+  if (mode === 'smart') {
+    var host = $('smartView'); if (!host) return;
+    clearSearchMarks();
+    markTextInElement(host, needle, null, 'data-search-mark', 'search-mark');
+    var m = host.querySelector('mark[data-search-mark]');
+    if (m) m.scrollIntoView({ block: 'center' });
+  } else if (mode === 'original') {
+    highlightSearchOnCanvas(r.page, needle);
+  } else {
+    // Flipbook pages are canvas snapshots — the match cannot be
+    // highlighted on them. Say so, and name the way to see it.
+    status('Match is on page ' + r.page + ' — switch to Smart Reading to see it highlighted.');
+  }
+}
+function clearSearchMarks() {
+  var host = $('smartView');
+  if (host) host.querySelectorAll('mark[data-search-mark]').forEach(function (m) {
+    var parent = m.parentNode;
+    while (m.firstChild) parent.insertBefore(m.firstChild, m);
+    parent.removeChild(m);
+  });
+  clearSearchOverlay();
+}
+function clearSearchOverlay() {
+  var ov = $('searchOverlay'); if (ov) ov.innerHTML = '';
+}
+async function highlightSearchOnCanvas(n, needle) {
+  clearSearchOverlay();
+  if (!pdfDoc || !needle) return;
+  try {
+    var page = await pdfDoc.getPage(n);
+    var tc = await page.getTextContent();
+    var vp = page.getViewport({ scale: scale });
+    var wrap = $('pageWrap'), overlay = $('searchOverlay'), canvasEl = canvas;
+    if (!wrap || !overlay || !canvasEl) return;
+    if (!pdfjsLib.Util || !pdfjsLib.Util.transform) return; // no geometry helper — the jump already landed on the page
+    // Whitespace-collapsed match across text items, remembering which
+    // item (and offset in it) each collapsed character came from —
+    // the same matching the Smart highlight uses, so both modes agree
+    // on what counts as the match.
+    var chars = [], combined = '';
+    tc.items.forEach(function (it, ii) {
+      for (var k = 0; k < it.str.length; k++) { chars.push({ item: ii, off: k }); combined += it.str[k]; }
+    });
+    var norm = '', map = [];
+    for (var i = 0; i < combined.length; i++) {
+      var ch = combined[i];
+      if (/\s/.test(ch)) { if (!norm || norm[norm.length - 1] !== ' ') { norm += ' '; map.push(i); } }
+      else { norm += ch; map.push(i); }
+    }
+    var want = String(needle).replace(/\s+/g, ' ').trim().toLowerCase();
+    var at = norm.toLowerCase().indexOf(want);
+    if (at < 0) return;
+    var startOrig = map[at], endOrig = map[at + want.length - 1] + 1;
+    // Canvas pixel size vs displayed size (the canvas can be
+    // CSS-scaled down): overlay coordinates are pageWrap coordinates.
+    var cRect = canvasEl.getBoundingClientRect(), wRect = wrap.getBoundingClientRect();
+    var kx = cRect.width / (canvasEl.width || 1), ky = cRect.height / (canvasEl.height || 1);
+    var ox = cRect.left - wRect.left, oy = cRect.top - wRect.top;
+    // One band per text item the match covers.
+    var segs = {};
+    for (var p = startOrig; p < endOrig; p++) {
+      var c = chars[p];
+      var s = segs[c.item] || (segs[c.item] = { from: c.off, to: c.off });
+      s.to = c.off;
+    }
+    Object.keys(segs).forEach(function (key) {
+      var it = tc.items[+key], sg = segs[key];
+      if (!it.str.length) return;
+      var tx = pdfjsLib.Util.transform(vp.transform, it.transform);
+      if (Math.abs(tx[1]) > 0.01) return; // rotated text — skip rather than misplace
+      var fontH = Math.hypot(tx[2], tx[3]) || 12;
+      var len = it.str.length;
+      var itemW = Math.abs(it.width * scale); // item.width is user-space units; scale is the viewport scale
+      var x0 = tx[4] + (sg.from / len) * itemW;
+      var w = Math.max(4, ((sg.to - sg.from + 1) / len) * itemW);
+      var d = document.createElement('div');
+      d.className = 'search-hit';
+      d.style.left = (ox + x0 * kx) + 'px';
+      d.style.top = (oy + (tx[5] - fontH) * ky) + 'px';
+      d.style.width = (w * kx) + 'px';
+      d.style.height = (fontH * 1.15 * ky) + 'px';
+      overlay.appendChild(d);
+    });
+  } catch (e) {}
 }
 
 // ---- toolbar auto-hide ------------------------------------------------------
@@ -1028,6 +1203,8 @@ document.addEventListener('DOMContentLoaded', function () {
     var nd = e.target.closest('[data-note-del]'); if (nd) { var l3 = S.loadList(currentBookId, 'notes'); l3.splice(+nd.dataset.noteDel, 1); S.saveList(currentBookId, 'notes', l3); renderSideLists(); return; }
   });
   var si = $('searchInput'); if (si) si.addEventListener('input', function () { clearTimeout(searchTimer); searchTimer = setTimeout(function () { doSearch(si.value); }, 350); });
+  var spb = $('searchPrevBtn'); if (spb) spb.onclick = function () { jumpToSearchMatch(searchState.index - 1); };
+  var snb = $('searchNextBtn'); if (snb) snb.onclick = function () { jumpToSearchMatch(searchState.index + 1); };
   // Flipbook gestures + click zones — now shared with Smart/Original
   // via attachPageGestures (one handler, so a tap can never turn two
   // pages). The click handler below keeps the flipbook's wider 35/65
