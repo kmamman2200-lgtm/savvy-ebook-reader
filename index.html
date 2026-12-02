@@ -3,20 +3,29 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="SAVVY Publications — a free premium ebook reader. Read PDF books page by page, offline, with bookmarks and watermark protection.">
+<meta name="theme-color" content="#1e1a3a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
 <title>SAVVY Publications — Ebook Reader</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header>
-  <div class="logo">SAVVY <span>Publications</span></div>
+  <div class="logo">SAVVY <span>Publications</span><small>Premium Ebook Reader</small></div>
   <nav><a href="index.html">Home</a> <a href="reader.html">Reader</a> <a href="epub.html">EPUB</a></nav>
 </header>
 <main class="container">
   <section class="hero">
+    <span class="eyebrow">✦ Premium Reader — Free</span>
     <h1>Read SAVVY books — anywhere, even offline.</h1>
     <p>A free, premium ebook reader for SAVVY Publications. Open a PDF, read it page by page, and pick up where you left off.</p>
-    <a class="btn secondary" href="#upload">Upload a PDF to read</a>
-    <a class="btn ghost" href="reader.html">Open Reader →</a>
+    <div class="hero-actions">
+      <a class="btn gold" href="#upload">Upload a PDF to read</a>
+      <a class="btn ghost" href="reader.html">Open Reader →</a>
+    </div>
+    <p class="hero-note">Free • Offline reading • No account needed • Watermark protected</p>
   </section>
 
   <div class="notice"><strong>How upload works — please read:</strong> When you choose a PDF below, the file is read <strong>in your own browser only</strong>. It is <strong>not sent to any server</strong> — there is no server here, this is a free static site. The book is saved in <strong>your browser's own storage (IndexedDB)</strong> on this device, so you can read it offline later on this same device and browser. If you clear your browser data, or use another device, you will need to upload the PDF again. This is local-browser reading only for now.</div>
