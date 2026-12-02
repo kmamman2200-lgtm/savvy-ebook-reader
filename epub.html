@@ -4,6 +4,19 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="SAVVY Publications EPUB reader — Smart Reading, Original Page and Flipbook modes, offline, with bookmarks, highlights, search and watermark protection.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SAVVY Publications">
+<meta property="og:title" content="EPUB Reader — SAVVY Publications">
+<meta property="og:description" content="Read EPUB books in the SAVVY reader — Smart Reading, Original Page or Flipbook, offline, with bookmarks and highlights. Free, no account needed.">
+<meta property="og:url" content="https://kmamman2200-lgtm.github.io/savvy-ebook-reader/epub.html">
+<meta property="og:image" content="https://kmamman2200-lgtm.github.io/savvy-ebook-reader/images/og/og-reader.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SAVVY Reader — Your library travels with you, over a still mountain lake at dawn">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="EPUB Reader — SAVVY Publications">
+<meta name="twitter:description" content="Read EPUB books in the SAVVY reader — Smart Reading, Original Page or Flipbook, offline, with bookmarks and highlights. Free, no account needed.">
+<meta name="twitter:image" content="https://kmamman2200-lgtm.github.io/savvy-ebook-reader/images/og/og-reader.jpg">
 <meta name="theme-color" content="#0E2A22">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,7 +39,7 @@
       <p>Smart Reading, Original Page or Flipbook — your place is saved automatically.</p>
     </div>
     <figure class="reader-band-photo">
-      <img src="images/nature-v2/mountain-lake-dawn.jpg" alt="" width="2048" height="1152" decoding="async">
+      <img src="images/nature-v2/mountain-lake-dawn.jpg" alt="A still mountain lake at dawn, reflecting snow peaks, ringed by pine forest" width="2048" height="1152" decoding="async">
     </figure>
   </section>
 
@@ -35,7 +48,7 @@
   <div class="reader-toolbar" id="readerToolbar" role="toolbar" aria-label="Reader controls">
     <div class="toolbar-row">
       <a class="btn btn-secondary btn-sm toolbar-back" href="index.html">← Library</a>
-      <h2 id="bookTitle" class="reader-title">No EPUB loaded yet</h2>
+      <h2 id="bookTitle" class="reader-title">No EPUB loaded yet — upload one from the home page to start reading.</h2>
       <div class="mode-switch" role="group" aria-label="Reading mode">
         <button type="button" data-mode-btn="smart" aria-pressed="true">Smart Reading</button>
         <button type="button" data-mode-btn="original" aria-pressed="false">Original Page</button>
@@ -54,6 +67,7 @@
       <button class="btn btn-secondary btn-sm" id="themeBtn" type="button" aria-label="Cycle reading theme">Theme</button>
       <button class="btn btn-primary btn-sm" id="bookmarkBtn" type="button">Bookmark this place</button>
       <button class="btn btn-secondary btn-sm" id="fullscreenBtn" type="button">Fullscreen</button>
+      <button class="btn btn-secondary btn-sm" type="button" data-share="book">Share</button>
     </div>
     <div class="toolbar-row toolbar settings-row">
       <span class="preset-row" role="group" aria-label="Reading comfort preset">
@@ -95,6 +109,7 @@
     <h3>Notes</h3>
     <p><input type="text" id="noteInput" placeholder="Write a short note for this place…"> <button class="btn btn-secondary btn-sm" id="addNoteBtn" type="button">Add note</button></p>
     <ul id="noteList" class="result-list"><li class="muted">No notes yet.</li></ul>
+    <p><button class="btn btn-ghost btn-sm" type="button" data-share-moment>Share my latest note</button> <span class="muted">Shares your own words only — never book text.</span></p>
   </section>
 
   <p id="epubStatus" class="muted" style="text-align:center">Choose an EPUB to start reading. Your last place is saved automatically and you will resume there next time.</p>
@@ -117,11 +132,12 @@
   </div>
   <p class="muted" style="text-align:center">Smart Reading reflows the EPUB text (Bangla stays as real text). Original Page keeps the EPUB's own layout. Flipbook turns pages like a real book. Shortcuts: ← → turn pages • F flipbook • B bookmark • Esc close panels</p>
 </main>
-<div id="screenshotGuard" aria-hidden="true"><div class="guard-box"><div class="guard-title">Screenshot blocked</div><p>Screenshots are disabled in this reader. The page is hidden while this warning is shown.</p><p class="guard-small">Every page carries a watermark with your account name, so a shared screenshot can be traced.</p></div></div>
+<div id="screenshotGuard" aria-hidden="true"><div class="guard-box"><div class="guard-title">Screenshot blocked</div><p>Screenshot protection is on in this reader. The page is hidden while this warning is shown.</p><p class="guard-small">Every page carries a watermark with the name you entered, so a shared screenshot can be traced.</p></div></div>
 <footer>SAVVY Publications — EPUB Reader • Powered by ePub.js • No server, no download.</footer>
 <script src="anti-screenshot.js"></script>
 <script src="reader-shared.js"></script>
 <script src="epub.js"></script>
+<script src="share.js"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
 <nav class="mobile-nav" aria-label="Quick navigation">
   <a href="index.html"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5 10.5V20h14v-9.5"/></svg><span>Home</span></a>
