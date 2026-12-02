@@ -873,8 +873,19 @@ input[type=file]{max-width:100%}
 .book-open.leaving{opacity:0}
 .book-open-3d{position:relative;width:220px;height:300px;perspective:1000px;transform-style:preserve-3d}
 .book-open-pages{position:absolute;inset:6px 8px 6px 16px;background:repeating-linear-gradient(180deg,#FCFBF7 0 26px,#EDE9DF 26px 27px);border-radius:2px 6px 6px 2px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
-.book-open-cover{position:absolute;inset:0;transform-origin:left center;transform-style:preserve-3d;background-color:var(--pine);background-image:linear-gradient(180deg,rgba(14,42,34,.05) 30%,rgba(14,42,34,.8) 100%),var(--img-dawn);background-size:cover,cover;background-position:center,center;border-radius:2px 6px 6px 2px;color:#F4F7F3;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:20px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
-.book-open-cover::after{content:"SAVVY";position:absolute;top:12px;right:14px;font-size:12px;font-weight:700;letter-spacing:.14em;opacity:.85}
+/* ROTATION FIX (2026-12-02): the cover swings to rotateY(-155deg). Without
+   backface-visibility the browser renders the cover's BACK face past 90°,
+   so "SAVVY" + the title showed mirror-reversed — it read as the page
+   rotating upside-down. The front face (cover, its text, its ::after
+   imprint) is now hidden from behind, and the cover carries its own
+   properly-oriented inside face (.book-open-cover-back, pre-rotated
+   180°), so past 90° the viewer sees a readable inside cover, never
+   mirrored text. The back face is a child in the same preserve-3d
+   context, so it renders independently of the front face's culling. */
+.book-open-cover{position:absolute;inset:0;transform-origin:left center;transform-style:preserve-3d;backface-visibility:hidden;background-color:var(--pine);background-image:linear-gradient(180deg,rgba(14,42,34,.05) 30%,rgba(14,42,34,.8) 100%),var(--img-dawn);background-size:cover,cover;background-position:center,center;border-radius:2px 6px 6px 2px;color:#F4F7F3;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:20px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.book-open-cover *{backface-visibility:hidden}
+.book-open-cover::after{content:"SAVVY";position:absolute;top:12px;right:14px;font-size:12px;font-weight:700;letter-spacing:.14em;opacity:.85;backface-visibility:hidden}
+.book-open-cover-back{position:absolute;inset:0;transform:rotateY(180deg);backface-visibility:hidden;background:linear-gradient(180deg,#0E2A22,#123B2D);border-radius:2px 6px 6px 2px;display:flex;align-items:center;justify-content:center;color:#B49A68;font-size:12px;font-weight:700;letter-spacing:.34em}
 .book-open-title{font-family:var(--font-display);font-size:21px;font-weight:700;line-height:1.25;margin:0 0 4px}
 .book-open-format{font-size:13px;font-weight:600;color:#D8E2D9}
 .book-open-cover.opening{animation:bookCoverOpen 800ms var(--ease) forwards}
