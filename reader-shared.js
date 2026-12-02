@@ -8,11 +8,58 @@
     fontSize: 18, lineHeight: 1.7, margins: 24, paraSpacing: 12,
     font: 'serif', theme: 'light', sound: false, mode: 'smart'
   };
+  // Immersion — comfort presets: one tap sets font size, line height,
+  // margins and paragraph spacing together (all inside the slider ranges).
+  var READING_PRESETS = {
+    comfortable: { fontSize: 18, lineHeight: 1.7, margins: 24, paraSpacing: 12 },
+    compact: { fontSize: 16, lineHeight: 1.5, margins: 12, paraSpacing: 8 },
+    relaxed: { fontSize: 21, lineHeight: 2.0, margins: 40, paraSpacing: 16 }
+  };
+  function clampNum(v, min, max, fallback) {
+    var n = Number(v);
+    return isNaN(n) ? fallback : Math.min(max, Math.max(min, n));
+  }
   function loadPrefs() {
     try {
       var p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
-      return Object.assign({}, DEFAULT_PREFS, p);
+      var merged = Object.assign({}, DEFAULT_PREFS, p);
+      // Validate: a stale or hand-edited stored value must never break
+      // the reading view (e.g. a 200px font or an unknown theme).
+      merged.fontSize = clampNum(merged.fontSize, 14, 28, DEFAULT_PREFS.fontSize);
+      merged.lineHeight = clampNum(merged.lineHeight, 1.3, 2.2, DEFAULT_PREFS.lineHeight);
+      merged.margins = clampNum(merged.margins, 8, 64, DEFAULT_PREFS.margins);
+      merged.paraSpacing = clampNum(merged.paraSpacing, 4, 24, DEFAULT_PREFS.paraSpacing);
+      if (['light', 'paper', 'sepia', 'dark'].indexOf(merged.theme) < 0) merged.theme = 'light';
+      if (['serif', 'sans'].indexOf(merged.font) < 0) merged.font = 'serif';
+      if (['smart', 'original', 'flipbook'].indexOf(merged.mode) < 0) merged.mode = 'smart';
+      merged.sound = !!merged.sound;
+      return merged;
     } catch (e) { return Object.assign({}, DEFAULT_PREFS); }
+  }
+  function presetFor(p) {
+    for (var id in READING_PRESETS) {
+      var pr = READING_PRESETS[id];
+      if (p.fontSize === pr.fontSize && p.lineHeight === pr.lineHeight &&
+          p.margins === pr.margins && p.paraSpacing === pr.paraSpacing) return id;
+    }
+    return null;
+  }
+  // Milestone words for a REAL percent (page / total). Nothing invented:
+  // the percent is always computed from the book's actual pages.
+  function milestoneFor(pct) {
+    if (pct >= 100) return 'Finished — you read the whole book.';
+    if (pct >= 75) return 'Three quarters through — nearly there.';
+    if (pct >= 50) return 'Halfway through — nice, steady reading.';
+    if (pct >= 25) return 'A quarter in — you have made a good start.';
+    return '';
+  }
+  // Honest progress label: percent + page + pages left + milestone words.
+  function progressLabel(pct, page, total) {
+    var left = Math.max(0, total - page);
+    var s = pct + '% • Page ' + page + ' of ' + total + ' • ' +
+      (left > 0 ? left + (left === 1 ? ' page' : ' pages') + ' left' : 'last page');
+    var m = milestoneFor(pct);
+    return m ? s + ' • ' + m : s;
   }
   function savePrefs(p) {
     try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch (e) {}
@@ -138,6 +185,8 @@
   }
   global.SavvyReader = {
     loadPrefs: loadPrefs, savePrefs: savePrefs, DEFAULT_PREFS: DEFAULT_PREFS,
+    READING_PRESETS: READING_PRESETS, presetFor: presetFor,
+    milestoneFor: milestoneFor, progressLabel: progressLabel,
     loadList: loadList, saveList: saveList, saveProgress: saveProgress,
     loadProgress: loadProgress, legacyPage: legacyPage,
     watermarkText: watermarkText, fillWatermark: fillWatermark,
