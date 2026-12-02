@@ -333,6 +333,40 @@
       }, 3200);
     } catch (e) {}
   }
+  // ---- Fullscreen (fixed 2026-12-02) --------------------------------------
+  // Root cause of the old silent no-op: the button called
+  // stage.requestFullscreen() with no vendor fallback, no promise
+  // handling and no fullscreenchange listener. In any tab where the API
+  // is blocked (embedded webview / iframe without allowfullscreen, older
+  // Safari) the returned promise rejects unhandled and the button
+  // visibly does nothing; the label never changed and nothing
+  // re-rendered. These helpers centralise the vendor fallbacks and
+  // always return a promise, so callers can show a plain message
+  // instead of failing silently.
+  function fullscreenElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement ||
+      document.mozFullScreenElement || document.msFullscreenElement || null;
+  }
+  function isFullscreen() { return !!fullscreenElement(); }
+  function requestFullscreenEl(el) {
+    if (!el) return Promise.reject(new Error('no element'));
+    var fn = el.requestFullscreen || el.webkitRequestFullscreen ||
+      el.mozRequestFullScreen || el.msRequestFullscreen;
+    if (!fn) return Promise.reject(new Error('unsupported'));
+    try {
+      var r = fn.call(el);
+      return (r && typeof r.catch === 'function') ? r : Promise.resolve();
+    } catch (e) { return Promise.reject(e); }
+  }
+  function exitFullscreenDoc() {
+    var fn = document.exitFullscreen || document.webkitExitFullscreen ||
+      document.mozCancelFullScreen || document.msExitFullscreen;
+    if (!fn) return Promise.resolve();
+    try {
+      var r = fn.call(document);
+      return (r && typeof r.catch === 'function') ? r : Promise.resolve();
+    } catch (e) { return Promise.reject(e); }
+  }
   global.SavvyReader = {
     loadPrefs: loadPrefs, savePrefs: savePrefs, DEFAULT_PREFS: DEFAULT_PREFS,
     READING_PRESETS: READING_PRESETS, presetFor: presetFor,
@@ -344,6 +378,8 @@
     saveBookFile: saveBookFile, adoptLegacyState: adoptLegacyState,
     reducedMotion: reducedMotion, playTurnSound: playTurnSound,
     toast: showToast,
+    isFullscreen: isFullscreen, requestFullscreenEl: requestFullscreenEl,
+    exitFullscreenDoc: exitFullscreenDoc,
     getReadingDays: getReadingDays, recordReadingDay: recordReadingDay,
     currentStreak: currentStreak, weekDays: weekDays,
     DAYS_KEY: DAYS_KEY, COLLECTIONS_KEY: COLLECTIONS_KEY,
