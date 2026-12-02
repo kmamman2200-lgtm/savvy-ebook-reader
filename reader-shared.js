@@ -440,10 +440,15 @@
   // embed block, an old browser with no fullscreen API, and a
   // transient hiccup all looked identical, with no retry. Now every
   // rejection carries a kind ('blocked' | 'unsupported' |
-  // 'transient'), callers retry ONCE for a transient failure only,
-  // and the message says what actually happened. A real permission /
-  // embed block is never retried — it would fail the same way and
-  // only flash the message twice.
+  // 'transient'), callers try the documentElement fallback ONCE for a
+  // transient failure only, and the message says what actually
+  // happened. A real permission / embed block is never retried — it
+  // would fail the same way and only flash the message twice. There
+  // is deliberately NO timed retry: requestFullscreen consumes the
+  // tap's transient user activation, so a setTimeout retry runs with
+  // no activation left and can only fail with "Permissions check
+  // failed". The retry for a transient failure is a fresh tap by the
+  // user, which brings fresh activation.
   function fullscreenElement() {
     return document.fullscreenElement || document.webkitFullscreenElement ||
       document.mozFullScreenElement || document.msFullscreenElement || null;
@@ -460,11 +465,22 @@
   // retried a request that could never succeed from that tap).
   // Anything else (a request racing an exit, a hiccup) is
   // 'transient' and worth one retry.
+  // 'Permissions check failed' is Chromium's no-activation error:
+  // RequestFullscreenConditionsNotMet returns it when
+  // AllowedToRequestFullscreen(document) is false, i.e. when there
+  // is no TRANSIENT user activation (LocalFrame::
+  // HasTransientUserActivation). A requestFullscreen call CONSUMES
+  // the activation, so any later attempt from the same tap — a
+  // deferred retry or a fallback issued after the first attempt —
+  // has no activation left and fails with exactly this error. It is
+  // therefore a 'gesture' failure, not a 'transient' one, and must
+  // never be retried from the same tap.
   function fullscreenFailureKind(err) {
     if (err && err.kind) return err.kind;
     if (typeof document.fullscreenEnabled !== 'undefined' && document.fullscreenEnabled === false) return 'blocked';
     var name = (err && err.name) || '';
     var msg = (err && err.message) || '';
+    if (/permissions check failed/i.test(msg)) return 'gesture';
     if (name === 'SecurityError' || name === 'NotAllowedError') return 'blocked';
     if (name === 'NotSupportedError' || /not supported|unsupported/i.test(msg)) return 'unsupported';
     if (name === 'TypeError' && /user gesture|gesture|activation/i.test(msg)) return 'gesture';
@@ -508,8 +524,8 @@
       toast: 'That tap was not counted as a user gesture.' + shortDetail + ' Tap Fullscreen directly, or press F11.'
     };
     return {
-      status: 'Fullscreen did not start.' + detail + ' If it keeps failing, press F11 for a full-screen window.',
-      toast: 'Fullscreen did not start.' + shortDetail + ' Press F11 for a full-screen window.'
+      status: 'Fullscreen did not start.' + detail + ' Tap Fullscreen again — the browser may still have been leaving fullscreen — or press F11 for a full-screen window.',
+      toast: 'Fullscreen did not start.' + shortDetail + ' Tap Fullscreen again, or press F11.'
     };
   }
   function fullscreenError(message, kind) {
@@ -548,28 +564,37 @@
       return (r && typeof r.catch === 'function') ? r : Promise.resolve();
     } catch (e) { return Promise.reject(e); }
   }
-  // ---- Fullscreen re-entry (fix agent G, 2026-12-02) -------------------
-  // The old toggle retried a failed request SYNCHRONOUSLY inside the
-  // promise .catch() and, on the second failure, showed a generic
-  // "tap again" toast. Three real defects, all fixed here:
-  //  1. Exit race: a request made while the previous fullscreen session
-  //     is still tearing down is refused. The shared listener below
-  //     records when the document last LEFT fullscreen; a request that
-  //     lands within 600ms of an exit waits out the remainder first
-  //     (still inside the ~5s transient-activation window, so the tap
-  //     still counts as the gesture).
-  //  2. No fallback element: if the shell itself is refused, the same
-  //     request on document.documentElement is tried once — the button
-  //     and the fullscreenchange handling work identically either way
-  //     (isFullscreen() reads document.fullscreenElement).
-  //  3. The transient retry ran immediately in the rejection microtask.
-  //     It now waits 150ms so the document state can settle, and a
-  //     gesture/blocked/unsupported failure is never retried at all —
-  //     retrying those can only fail the same way.
-  var lastFullscreenExitAt = 0;
-  ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(function (ev) {
-    document.addEventListener(ev, function () { if (!isFullscreen()) lastFullscreenExitAt = Date.now(); });
-  });
+  // ---- Fullscreen re-entry (rewritten 2026-12-03: synchronous-in-gesture) ----
+  // Chromium facts (third_party/blink/renderer/core/fullscreen/
+  // fullscreen.cc): "TypeError: Permissions check failed" comes from
+  // RequestFullscreenConditionsNotMet when AllowedToRequestFullscreen
+  // (document) is false, and that is true only with TRANSIENT user
+  // activation (LocalFrame::HasTransientUserActivation). Per the
+  // Fullscreen spec a requestFullscreen call CONSUMES the activation.
+  // So the request MUST be issued synchronously inside the tap's
+  // click handler — there is NO setTimeout anywhere in this request
+  // path. The old design defeated itself: it deferred the request up
+  // to 600ms after an exit ("exit-settle wait") and retried transient
+  // failures after 150ms — both ran outside the tap's activation,
+  // after the first attempt had already consumed it, so they could
+  // only fail with "Permissions check failed". The fallback made it
+  // worse: the shell request consumed the activation, then the
+  // documentElement fallback ran with no activation left and failed
+  // identically, masking the shell's real error. Chromium also has a
+  // race fix (crbug 556640930, State::kReenteringFullscreen) for
+  // requests issued while an exit is still in flight; the old
+  // deferral made such requests MORE likely, not less. No exit
+  // timestamp is kept any more: the toggleFullscreen callers in
+  // reader.js/epub.js already guard with S.isFullscreen() — while an
+  // exit is still settling, document.fullscreenElement is still set,
+  // so a tap calls exit again instead of requesting — no exit-race
+  // request can be issued from the button.
+  // Flow: request the shell immediately. On success, done. On
+  // failure, try document.documentElement ONCE and ONLY if the shell
+  // error kind is 'transient' — a 'gesture'/'blocked'/'unsupported'
+  // shell failure cannot be fixed by the fallback. If the fallback
+  // also fails, report the SHELL's error (the real attempt), not the
+  // fallback's. onFailure is called exactly once, on failure only.
   function requestFullscreenWithRetry(el, onFailure) {
     if (!el) {
       if (onFailure) onFailure(fullscreenError('no element', 'transient'), 'transient');
@@ -579,29 +604,22 @@
       var kind = fullscreenFailureKind(err);
       try {
         if (typeof console !== 'undefined' && console.warn) {
-          console.warn('[SAVVY fullscreen] request failed:', err && err.name, err && err.message);
+          var ua = (typeof navigator !== 'undefined' && navigator.userActivation) || null;
+          console.warn('[SAVVY fullscreen] request failed:', err && err.name, err && err.message,
+            'userActivation:', ua ? ('isActive=' + ua.isActive + ' hasBeenActive=' + ua.hasBeenActive) : 'n/a',
+            'hasFocus:', (typeof document.hasFocus === 'function') ? document.hasFocus() : 'n/a',
+            'fullscreenEnabled:', document.fullscreenEnabled);
         }
       } catch (e) {}
       if (onFailure) onFailure(err, kind);
     }
-    function tryEl(target, isFallback) {
-      return requestFullscreenEl(target).then(function () { return true; }, function (err) {
-        if (!isFallback && target !== document.documentElement) return tryEl(document.documentElement, true);
-        throw err;
-      });
-    }
-    function attempt() {
-      tryEl(el, false).then(null, function (err) {
-        if (fullscreenFailureKind(err) === 'transient') {
-          setTimeout(function () {
-            tryEl(el, false).then(null, function (err2) { fail(err2); });
-          }, 150);
-        } else fail(err);
-      });
-    }
-    var sinceExit = Date.now() - lastFullscreenExitAt;
-    if (lastFullscreenExitAt && sinceExit < 600) setTimeout(attempt, 600 - sinceExit);
-    else attempt();
+    // Synchronous-in-gesture: issue the shell request NOW, in the
+    // caller's click handler, while the tap's transient activation
+    // is still live. No setTimeout anywhere below.
+    requestFullscreenEl(el).then(function () {}, function (shellErr) {
+      if (fullscreenFailureKind(shellErr) !== 'transient' || el === document.documentElement) { fail(shellErr); return; }
+      requestFullscreenEl(document.documentElement).then(function () {}, function () { fail(shellErr); });
+    });
   }
   // ---- Pinch-to-zoom (fix agent G, 2026-12-02) ------------------------
   // A real two-finger pinch, built on Touch Events (not Pointer
