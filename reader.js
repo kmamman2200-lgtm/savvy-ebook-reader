@@ -689,6 +689,7 @@ function zoomStep(dir) {
     applyFlipZoom();
     if (S.showZoomBadge) S.showZoomBadge(Math.round(flipZoom * 100) + '% — drag to pan');
   }
+  syncFitButtons();
 }
 function zoomReset() {
   if (!pdfDoc) return;
@@ -696,7 +697,19 @@ function zoomReset() {
   if (mode === 'smart') { prefs.fontSize = 18; applyPrefs(); }
   else if (mode === 'original') { fitMode = 'page'; renderOriginal(pageNum).catch(function () {}); }
   else applyFlipZoom();
+  syncFitButtons();
   if (S.showZoomBadge) S.showZoomBadge('Fit to page');
+}
+// TOP-SPACE (2026-12-03): the Fit buttons show which fit is active.
+// Fit page is the default (fitMode starts 'page'), so it starts
+// pressed. Pressed = "100% = whole page on screen"; zooming past
+// 100% with Zoom +/pinch clears both (the zoom badge shows the %
+// instead). Called from the Fit handlers, zoomStep and zoomReset.
+function syncFitButtons() {
+  var atFit = zoomFactor <= 1.05;
+  var w = $('fitWidthBtn'), h = $('fitHeightBtn');
+  if (w) w.setAttribute('aria-pressed', atFit && fitMode === 'width' ? 'true' : 'false');
+  if (h) h.setAttribute('aria-pressed', atFit && fitMode === 'page' ? 'true' : 'false');
 }
 function applyFlipZoom() {
   var st = $('flipStage'); if (!st) return;
@@ -1325,12 +1338,13 @@ document.addEventListener('DOMContentLoaded', function () {
   // nothing visible was wired for Smart here. Fit restores 100%.
   $('zoomIn').onclick = function () { zoomStep(1); };
   $('zoomOut').onclick = function () { zoomStep(-1); };
-  var fitW = $('fitWidthBtn'); if (fitW) fitW.onclick = async function () { fitMode = 'width'; zoomFactor = 1; if (pdfDoc) await renderOriginal(pageNum); };
+  var fitW = $('fitWidthBtn'); if (fitW) fitW.onclick = async function () { fitMode = 'width'; zoomFactor = 1; syncFitButtons(); if (pdfDoc) await renderOriginal(pageNum); };
   // FIT-PAGE (2026-12-03): the "Fit page" button used to set fitMode
   // 'height' with the 0.82 fudge — it fit the height only and could
   // still overflow the width. It now sets true fit-page (whole page
   // on screen, width AND height), which is also the default.
-  var fitH = $('fitHeightBtn'); if (fitH) fitH.onclick = async function () { fitMode = 'page'; zoomFactor = 1; if (pdfDoc) await renderOriginal(pageNum); };
+  var fitH = $('fitHeightBtn'); if (fitH) fitH.onclick = async function () { fitMode = 'page'; zoomFactor = 1; syncFitButtons(); if (pdfDoc) await renderOriginal(pageNum); };
+  syncFitButtons();
   var fsBtn = $('fullscreenBtn'); if (fsBtn) { fsBtn.onclick = toggleFullscreen; fsBtn.setAttribute('aria-pressed', 'false'); }
   ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(function (ev) { document.addEventListener(ev, onFullscreenChange); });
   // FIT-PAGE (2026-12-03): the PDF reader had NO resize listener, so
