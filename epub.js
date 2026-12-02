@@ -16,6 +16,64 @@ var mode = prefs.mode || 'smart';
 var tocItems = [];
 var flipBusy = false;
 
+// ---- EPUB reading-area renovation (2026-12-02, agent 3) -------------
+// Smart Reading typography, injected into each chapter document by the
+// content hook in loadEpub(). Every rule is scoped under html.savvy-smart
+// (toggled per mode by applySmartClass), so Original Page and Flipbook
+// keep the EPUB's own layout untouched. Drop cap on the chapter's first
+// paragraph + a fleuron ornament under chapter headings; colours are
+// theme-aware (emerald on light paper, sage-mist on Night) and AA.
+var SMART_CSS = [
+  'html.savvy-smart body>p:first-of-type::first-letter,',
+  'html.savvy-smart body>section:first-of-type>p:first-of-type::first-letter,',
+  'html.savvy-smart body>div:first-of-type>p:first-of-type::first-letter{',
+  'font-size:3.1em;font-weight:700;line-height:.82;float:left;',
+  'padding:.08em .14em 0 0;color:#174C3A;}',
+  'html.savvy-smart.savvy-theme-dark body>p:first-of-type::first-letter,',
+  'html.savvy-smart.savvy-theme-dark body>section:first-of-type>p:first-of-type::first-letter,',
+  'html.savvy-smart.savvy-theme-dark body>div:first-of-type>p:first-of-type::first-letter{color:#A9C6B2;}',
+  'html.savvy-smart h1::after,html.savvy-smart h2::after{',
+  'content:"❦";display:block;text-align:center;font-size:.6em;line-height:1;',
+  'color:#8A6A24;margin:.5em 0 0;}',
+  'html.savvy-smart.savvy-theme-dark h1::after,html.savvy-smart.savvy-theme-dark h2::after{color:#A9C6B2;}'
+].join('\n');
+function applySmartClass(contents) {
+  try {
+    var doc = contents && contents.document;
+    if (!doc || !doc.documentElement) return;
+    var el = doc.documentElement;
+    el.classList.toggle('savvy-smart', mode === 'smart');
+    el.classList.toggle('savvy-theme-dark', prefs.theme === 'dark');
+    el.classList.toggle('savvy-theme-sepia', prefs.theme === 'sepia');
+  } catch (e) {}
+}
+// Empty state: the viewer + flipbook overlay stay hidden until a book
+// really opens (CSS: .reader-stage:not(.has-book) hides them).
+function setHasBook(on) {
+  var st = $('readerStage'); if (st) st.classList.toggle('has-book', !!on);
+}
+// Flipbook frame: size the reading frame to fill the viewport below the
+// (sticky) toolbar, instead of the fixed 62vh that left a cream void
+// around the spread. The toolbar never auto-hides in Flipbook mode, so
+// its measured height is stable; in fullscreen the .is-fullscreen CSS
+// sizing governs instead, so this does nothing there.
+function fitFlipbookFrame() {
+  if (mode !== 'flipbook' || !rendition || S.isFullscreen()) return;
+  var viewer = $('epubViewer'), bar = $('readerToolbar'), stage = $('readerStage');
+  if (!viewer) return;
+  var barH = bar ? Math.round(bar.getBoundingClientRect().height) : 0;
+  var h = Math.max(420, Math.round(window.innerHeight - barH - 24));
+  viewer.style.height = h + 'px';
+  try { rendition.resize(); } catch (e) {}
+  // Bring the frame into view just below the sticky toolbar.
+  if (stage) {
+    var top = stage.getBoundingClientRect().top + window.scrollY - barH - 12;
+    if (top > window.scrollY + 4) {
+      window.scrollTo({ top: top, behavior: S.reducedMotion() ? 'auto' : 'smooth' });
+    }
+  }
+}
+
 function $(id) { return document.getElementById(id); }
 function status(msg) { var el = $('epubStatus'); if (el) el.textContent = msg; }
 function setTitle(n) { var el = $('bookTitle'); if (el) el.textContent = n; }
@@ -70,6 +128,9 @@ function applyRenditionStyles() {
     if (mode === 'smart') {
       rendition.themes.fontSize(prefs.fontSize + 'px');
       rendition.themes.override('font-family', fontFamily(), true);
+      // Belt and braces: the serif must land on the chapter body itself
+      // in Smart Reading, not only on the rendition's default rule.
+      rendition.themes.override('body', { 'font-family': fontFamily() }, true);
       rendition.themes.override('line-height', String(prefs.lineHeight), true);
       rendition.themes.override('p', { 'margin-bottom': prefs.paraSpacing + 'px' }, true);
     } else {
@@ -77,6 +138,8 @@ function applyRenditionStyles() {
       rendition.themes.fontSize('100%');
     }
   } catch (e) {}
+  // Drop cap / chapter ornament live or die with Smart Reading.
+  try { currentContents().forEach(function (c) { applySmartClass(c); }); } catch (e) {}
 }
 function saveProgress(cfi) {
   if (!book) return;
@@ -164,12 +227,32 @@ async function loadEpub(data, name, id) {
     width: '100%', height: '100%',
     flow: 'paginated', spread: 'always', minSpreadWidth: 760
   });
+  // Smart Reading typography: inject the drop-cap / chapter-ornament
+  // stylesheet into every chapter document as it loads (scoped to
+  // html.savvy-smart, so the other modes are unaffected).
+  try {
+    if (rendition.hooks && rendition.hooks.content) {
+      rendition.hooks.content.register(function (contents) {
+        try {
+          var doc = contents.document;
+          if (doc && !doc.getElementById('savvy-smart-style')) {
+            var st = doc.createElement('style');
+            st.id = 'savvy-smart-style';
+            st.textContent = SMART_CSS;
+            (doc.head || doc.documentElement).appendChild(st);
+          }
+        } catch (e) {}
+        applySmartClass(contents);
+      });
+    }
+  } catch (e) {}
   rendition.on('relocated', function (loc) { saveProgress(loc.start.cfi); renderSideLists(); });
   rendition.on('selected', function (cfiRange, contents) {
     var text = contents.window.getSelection().toString().trim();
     if (text) window.__epubSelection = { cfi: cfiRange, text: text };
   });
   await book.ready;
+  setHasBook(true); // the book really opened: hide the empty state.
   tocItems = (book.navigation && book.navigation.toc) || [];
   renderTOC(); renderSideLists();
   try { await book.locations.generate(600); } catch (e) {}
@@ -181,6 +264,7 @@ async function loadEpub(data, name, id) {
   applyPrefs();
   if (saved && saved.cfi) { try { await rendition.display(saved.cfi); } catch (e) { await rendition.display(); } }
   else await rendition.display();
+  if (mode === 'flipbook') fitFlipbookFrame();
   status('Reading: ' + name + ' — your place is saved automatically.');
 }
 async function loadSavedBook(id) {
@@ -192,13 +276,24 @@ async function loadSavedBook(id) {
 
 function setMode(m, silent) {
   mode = m; prefs.mode = m;
+  // Mode class on the stage drives the reading-frame sizing in CSS:
+  // Smart Reading gets the narrow ~68ch column, Flipbook gets the
+  // viewport-filling frame; Original Page keeps the wide frame.
+  var stage = $('readerStage');
+  if (stage) {
+    stage.classList.remove('mode-smart', 'mode-original', 'mode-flipbook');
+    stage.classList.add('mode-' + m);
+  }
+  // Leaving Flipbook: drop the fitted frame height so the other modes
+  // go back to their normal 72vh frame.
+  if (m !== 'flipbook') { var v = $('epubViewer'); if (v) v.style.height = ''; }
   // EPUB has ONE rendition container (#epubViewer): Smart and Original differ
   // only in rendition settings (reflow overrides vs publisher layout), and
   // Flipbook is an animation overlay on top of the same rendition.
   var flip = $('view-flipbook'); if (flip) flip.hidden = (m !== 'flipbook');
   applyPrefs();
   revealToolbar();
-  if (m === 'flipbook') ensureToolbarVisible();
+  if (m === 'flipbook') { ensureToolbarVisible(); fitFlipbookFrame(); }
   if (!rendition) return;
   try {
     if (m === 'original') {
@@ -374,13 +469,17 @@ function flipStep(dir) {
       // 3. Animate the populated leaf over the cover. The new spread is
       // already underneath, so lifting the cover at the end reveals it —
       // exactly like the PDF reader's doSwap, only the swap happened early.
+      // The leaf is visible ONLY while it turns: at rest it is a blank
+      // white panel that used to cover the right page of the spread and
+      // make Flipbook look like an empty cream void.
+      leaf.classList.add('is-turning');
       leaf.classList.remove('anim-forward', 'anim-back');
       void leaf.offsetWidth; // restart animation
       leaf.classList.add(dir > 0 ? 'anim-forward' : 'anim-back');
       var finished = false;
       var finish = function () {
         if (finished) return; finished = true;
-        leaf.classList.remove('anim-forward', 'anim-back');
+        leaf.classList.remove('anim-forward', 'anim-back', 'is-turning');
         clearCover();
         flipBusy = false;
       };
@@ -392,6 +491,7 @@ function flipStep(dir) {
     } catch (e) {
       // Never trap the reader: clear the artifice and just turn the page.
       try { clearCover(); } catch (e2) {}
+      try { leaf.classList.remove('is-turning', 'anim-forward', 'anim-back'); } catch (e3) {}
       flipBusy = false;
       go();
     }
@@ -476,6 +576,12 @@ function onFullscreenChange() {
   if (fs) revealToolbar();
   // Let the fullscreen layout settle, then re-lay out at the new size.
   setTimeout(refitForFullscreen, 80);
+  // (agent 3) In Flipbook mode the viewer carries an inline height that
+  // sizes the frame below the toolbar; in fullscreen the .is-fullscreen
+  // CSS sizing governs instead, so clear the inline height on entry
+  // and re-fit it on exit. The Fullscreen button itself is untouched.
+  if (fs && mode === 'flipbook') { var fv = $('epubViewer'); if (fv) fv.style.height = ''; }
+  if (!fs && mode === 'flipbook') setTimeout(fitFlipbookFrame, 120);
 }
 function toggleFullscreen() {
   var shell = $('readerShell') || $('readerStage');
@@ -490,6 +596,9 @@ function toggleFullscreen() {
 
 document.addEventListener('DOMContentLoaded', function () {
   S.fillWatermark(); applyPrefs();
+  // Initial reading-mode class on the stage (Smart Reading's narrow
+  // column / Flipbook's viewport frame) — setMode() refreshes it later.
+  var stage0 = $('readerStage'); if (stage0) stage0.classList.add('mode-' + mode);
   if (typeof ePub === 'undefined') status('EPUB library (ePub.js) could not load from the CDN — check your internet connection and reload. Nothing was uploaded.');
   var params = new URLSearchParams(location.search);
   var bookId = params.get('book');
@@ -506,6 +615,36 @@ document.addEventListener('DOMContentLoaded', function () {
     try { id = await S.saveBookFile(f.name, 'epub', buf, f.size); } catch (err) {}
     try { history.replaceState(null, '', 'epub.html?book=' + encodeURIComponent(id)); } catch (err) {}
     await loadEpub(buf, f.name, id);
+  });
+  // Designed empty state: "Read the free sample" fetches the site's own
+  // 2-chapter EPUB sample and opens it through the same save/open path
+  // as the home page (no invented book, nothing sent to a server);
+  // "Choose an EPUB file" opens the same file picker as before.
+  var emptySampleBtn = $('emptySampleBtn');
+  if (emptySampleBtn) emptySampleBtn.addEventListener('click', async function () {
+    emptySampleBtn.disabled = true;
+    status('Loading the free sample…');
+    try {
+      var res = await fetch('test-books/sample-test-2chapter.epub');
+      if (!res.ok) throw new Error('Sample file could not be loaded (' + res.status + ').');
+      var buf = await res.arrayBuffer();
+      var id = 'local-sample-test-2chapter.epub';
+      try { id = await S.saveBookFile('sample-test-2chapter.epub', 'epub', buf, buf.byteLength); } catch (err) {}
+      try { history.replaceState(null, '', 'epub.html?book=' + encodeURIComponent(id)); } catch (err) {}
+      await loadEpub(buf, 'sample-test-2chapter.epub', id);
+    } catch (e) {
+      status('Could not load the sample: ' + (e && e.message || e) + ' — you can still choose your own EPUB file below.');
+      emptySampleBtn.disabled = false;
+    }
+  });
+  var emptyChooseBtn = $('emptyChooseBtn');
+  if (emptyChooseBtn) emptyChooseBtn.addEventListener('click', function () { var f = $('epubFile2'); if (f) f.click(); });
+  // Keep the Flipbook frame filling the viewport when the window changes.
+  var flipResizeTimer = null;
+  window.addEventListener('resize', function () {
+    if (mode !== 'flipbook') return;
+    clearTimeout(flipResizeTimer);
+    flipResizeTimer = setTimeout(fitFlipbookFrame, 150);
   });
   document.querySelectorAll('[data-mode-btn]').forEach(function (b) {
     b.addEventListener('click', function () { setMode(b.dataset.modeBtn); });
