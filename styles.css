@@ -617,3 +617,7 @@ input[type=file]{max-width:100%}
      single-page flipbook needs JS spread logic — noted as remaining. */
   .flip-stage{height:48vh;min-height:280px}
 }
+
+/* Skip link (keyboard users): visible on focus, first in tab order. */
+.skip-link{position:absolute;left:1rem;top:-100%;z-index:200;background:#0E2A22;color:#F4F7F3;padding:.75rem 1rem;border-radius:4px;font-weight:600;text-decoration:none}
+.skip-link:focus{top:.5rem;outline:3px solid #E9C46A;outline-offset:2px}
