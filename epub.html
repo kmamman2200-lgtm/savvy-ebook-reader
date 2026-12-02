@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="SAVVY Publications EPUB reader — Smart Reading, Original Page and Flipbook modes, offline, with bookmarks, highlights, search and watermark protection.">
+<meta name="description" content="SAVVY Publications EPUB reader — Smart Reading, Original Page and Flipbook modes, offline, with bookmarks, highlights and search.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="SAVVY Publications">
 <meta property="og:title" content="EPUB Reader — SAVVY Publications">
@@ -43,8 +43,6 @@
     </figure>
   </section>
 
-  <div class="notice"><strong>Your EPUB is read in this browser only.</strong> The file is read locally and saved in this browser's IndexedDB — it is <strong>not sent to any server</strong>. There is no download button and no file link. <strong>Honest note:</strong> no website can fully stop a phone or computer screenshot taken by the operating system — the watermark and focus-loss blanking deter casual screenshots and make a leaked screenshot traceable. True blocking needs a native app. Right-click / text-selection blocking is UI friction only, not security.</div>
-
   <div class="reader-shell" id="readerShell">
   <div class="reader-toolbar" id="readerToolbar" role="toolbar" aria-label="Reader controls">
     <div class="toolbar-row">
@@ -72,7 +70,7 @@
     </div>
     <div class="toolbar-row toolbar settings-row">
       <span class="preset-row" role="group" aria-label="Reading comfort preset">
-        <span style="font-size:14px;font-weight:600">Comfort</span>
+        <span class="preset-label">Comfort</span>
         <button class="btn btn-secondary btn-sm" type="button" data-preset="comfortable">Comfortable</button>
         <button class="btn btn-secondary btn-sm" type="button" data-preset="compact">Compact</button>
         <button class="btn btn-secondary btn-sm" type="button" data-preset="relaxed">Relaxed</button>
@@ -119,7 +117,7 @@
   <div class="reader-stage" id="readerStage" data-theme="light">
     <div id="epubViewerWrap" class="epub-viewer-wrap">
       <div id="epubViewer" class="epub-viewer" lang="bn" aria-label="EPUB reading area"></div>
-      <div class="epub-watermark" id="epubWatermark" aria-hidden="true">SAVVY Publications</div>
+      <p class="page-mark" aria-hidden="true"><span id="epubWatermark">SAVVY Publications</span></p>
     </div>
     <div id="view-flipbook" class="flip-overlay" hidden>
       <div id="flipStage" class="flip-stage flip-overlay-stage" aria-label="Flipbook — tap the left or right side to turn, or swipe, or use arrow keys">
@@ -133,8 +131,12 @@
   </div>
   </div><!-- /reader-shell -->
   <p class="muted" style="text-align:center">Smart Reading reflows the EPUB text (Bangla stays as real text). Original Page keeps the EPUB's own layout. Flipbook turns pages like a real book. Shortcuts: ← → turn pages • F flipbook • B bookmark • Esc close panels</p>
+  <details class="reader-info">
+    <summary>About this reader — privacy &amp; screenshot protection</summary>
+    <p>Your EPUB is read in this browser only. The file is read locally and saved in this browser's IndexedDB — it is <strong>not sent to any server</strong>. There is no download button and no file link. <strong>Honest note:</strong> no website can fully stop a phone or computer screenshot taken by the operating system — the small footer mark and focus-loss blanking deter casual screenshots and make a leaked screenshot traceable. True blocking needs a native app. Right-click / text-selection blocking is UI friction only, not security.</p>
+  </details>
 </main>
-<div id="screenshotGuard" aria-hidden="true"><div class="guard-box"><div class="guard-title">Screenshot blocked</div><p>Screenshot protection is on in this reader. The page is hidden while this warning is shown.</p><p class="guard-small">Every page carries a watermark with the name you entered, so a shared screenshot can be traced.</p></div></div>
+<div id="screenshotGuard" aria-hidden="true"><div class="guard-box"><div class="guard-title">Screenshot blocked</div><p>Screenshot protection is on in this reader. The page is hidden while this warning is shown.</p><p class="guard-small">A small footer mark shows the name you entered, so a shared screenshot can be traced.</p></div></div>
 <!-- 3D book-open moment (2026-12-02): a brief cover-opens animation
      when a book starts loading. Pointer-transparent, aria-hidden,
      removed by library-3d.js after ~1.3s; never shown under
