@@ -11,7 +11,18 @@ function detectFormat(file){
   return 'other';
 }
 function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE,{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
-async function saveBook(file){const buf=await file.arrayBuffer();const format=detectFormat(file);const db=await openDB();return new Promise((res,rej)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put({id:'book-'+Date.now(),name:file.name,format:format,size:file.size,data:buf,savedAt:new Date().toISOString()});tx.oncomplete=()=>res(format);tx.onerror=()=>rej(tx.error);});}
+async function saveBook(file){
+  const buf=await file.arrayBuffer();const format=detectFormat(file);
+  // C1: one canonical id per file. Re-use the saved id when the same file
+  // (same name + size) was already saved, so progress, bookmarks and
+  // highlights stay attached to one book instead of splitting across
+  // uploads — and return the id so the reader can open it directly.
+  const existing=(await listBooks()).find(function(b){return b.name===file.name && b.size===file.size;});
+  if(existing) return {id:existing.id, format:existing.format||format};
+  const id='book-'+Date.now();
+  const db=await openDB();
+  return new Promise((res,rej)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put({id:id,name:file.name,format:format,size:file.size,data:buf,savedAt:new Date().toISOString()});tx.oncomplete=()=>res({id:id,format:format});tx.onerror=()=>rej(tx.error);});
+}
 async function listBooks(){const db=await openDB();return new Promise((res,rej)=>{const r=db.transaction(STORE,'readonly').objectStore(STORE).getAll();r.onsuccess=()=>res(r.result||[]);r.onerror=()=>rej(r.error);});}
 function readerLink(b){return (b.format==='epub'?'epub.html':'reader.html')+'?book='+encodeURIComponent(b.id);}
 function formatBadge(b){const f=b.format||detectFormat({name:b.name||''});return f==='epub'?'📖 EPUB':f==='pdf'?'📄 PDF':'📚 Ebook';}
@@ -38,7 +49,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(fmt==='other'){st.textContent='Only PDF (.pdf) and EPUB (.epub) books are supported. Please choose one of those.';return;}
     localStorage.setItem('savvyReaderName',nameEl.value||''); localStorage.setItem('savvyReaderEmail',emailEl.value||'');
     st.textContent='Saving in your browser… (file is not uploaded to any server)';
-    try{const savedFmt=await saveBook(f); st.textContent='Saved in this browser. Opening '+(savedFmt==='epub'?'EPUB':'PDF')+' reader…'; setTimeout(()=>location.href=(savedFmt==='epub'?'epub.html':'reader.html'),600);}catch(e){st.textContent='Could not save: '+(e&&e.message||e);}
+    try{const saved=await saveBook(f); st.textContent='Saved in this browser. Opening '+(saved.format==='epub'?'EPUB':'PDF')+' reader…'; setTimeout(()=>location.href=(saved.format==='epub'?'epub.html':'reader.html')+'?book='+encodeURIComponent(saved.id),600);}catch(e){st.textContent='Could not save: '+(e&&e.message||e);}
   });
-  document.getElementById('clearBtn').addEventListener('click',async()=>{if(!confirm('Delete all saved books from this browser?'))return;const db=await openDB();db.transaction(STORE,'readwrite').objectStore(STORE).clear();localStorage.removeItem('savvyLastPage');renderList();});
+  document.getElementById('clearBtn').addEventListener('click',async()=>{if(!confirm('Delete all saved books from this browser?'))return;const db=await openDB();db.transaction(STORE,'readwrite').objectStore(STORE).clear();localStorage.removeItem('savvyLastPage');/* C1/M7: also drop per-book progress/bookmarks/highlights/notes, or they orphan. */Object.keys(localStorage).forEach(function(k){if(k.indexOf('savvyReader:')===0||k.indexOf('savvyLastPage:')===0)localStorage.removeItem(k);});renderList();});
 });
