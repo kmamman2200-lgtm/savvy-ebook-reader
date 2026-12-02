@@ -333,8 +333,29 @@ footer strong{color:var(--text)}
 #screenshotGuard .guard-title{font-size:26px;font-weight:800;margin-bottom:12px;font-family:var(--font-display)}
 #screenshotGuard p{margin:8px 0;opacity:.95}
 #screenshotGuard .guard-small{font-size:var(--fs-ui);opacity:.75}
+/* Forensic page mark (2026-12-03, screenshot protection): a faint
+   diagonal tiled mark carrying only a per-device code (e.g. SV-7KQ2XA)
+   — no name, no email. It sits ONLY on the page/leaf (never over UI
+   text), at ~0.07 effective opacity: readable through, but present in
+   any screenshot of the page. Tiles are set as CSS vars by
+   anti-screenshot.js (--wm-tile-dark/light); the dark-theme page uses
+   the light tile. pointer-events:none so taps, swipes and pinch-zoom
+   pass straight through to the page. */
+.wm-tiles{position:absolute;inset:0;pointer-events:none;z-index:30;background-image:var(--wm-tile-dark);background-repeat:repeat;opacity:.08}
+body.dark .wm-tiles{background-image:var(--wm-tile-light)}
+/* Smart Reading has no canvas to bake into: the faint tile is the
+   article's own background, scrolling with the text (local attachment)
+   and sitting UNDER the words, never over them. */
+.smart-view.wm-bg{background-image:var(--wm-tile-dark-faint);background-attachment:local}
+body.dark .smart-view.wm-bg{background-image:var(--wm-tile-light-faint)}
+/* Screen-share/recording guard: while getDisplayMedia is capturing,
+   the reading area is blurred as well as covered by the guard overlay,
+   so a dismissed guard cannot leak a readable page into the stream. */
+body.capture-blur .reader-stage,body.capture-blur .float-nav,body.capture-blur .float-chevron,body.capture-blur .reader-toolbar{filter:blur(22px)}
 /* (Diagonal tiled watermark removed 2026-12-02 — it stamped across the
-   book text. See .page-mark above for the single faint footer mark.) */
+   book text. See .page-mark above for the single faint footer mark.
+   A much fainter device-code tile returned 2026-12-03 as the forensic
+   mark above, at ~0.07 opacity instead of the old heavy stamp.) */
 
 /* ---------- Dark mode: cool misty night forest, never pure black ---------- */
 body.dark{background-color:#0D1F19;color:#E8EDE7}
