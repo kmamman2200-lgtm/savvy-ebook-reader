@@ -481,27 +481,35 @@
   // "tap again" as the only remedy: F11 is named every time, and the
   // failure is also logged to the console so the next inspection can
   // read the exact error instead of guessing.
+  // FIX AGENT H (2026-12-02): the full reason (name + message) used
+  // to go ONLY to the status line — which is visually clipped to 1px
+  // while reading (body.is-reading #readerStatus) — while the VISIBLE
+  // toast carried only the short generic text. The user saw "did not
+  // start" with no reason, and only an inspection reading
+  // textContent/console could find the cause. The toast now carries
+  // the same short reason, so the visible message says what happened.
   function fullscreenFailureText(kind, err) {
     var detail = '';
+    var shortDetail = '';
     if (err) {
       var d = ((err.name || '') ? err.name + ': ' : '') + (err.message || '');
-      if (d) detail = ' (' + d.slice(0, 140) + ')';
+      if (d) { detail = ' (' + d.slice(0, 140) + ')'; shortDetail = ' (' + d.slice(0, 90) + ')'; }
     }
     if (kind === 'blocked') return {
       status: 'Fullscreen is blocked in this tab — this tab or browser does not allow fullscreen here.' + detail + ' Open the reader directly in a normal browser tab and try again, or press F11 for a full-screen window.',
-      toast: 'Fullscreen is blocked in this tab. Try a normal browser tab, or press F11.'
+      toast: 'Fullscreen is blocked in this tab.' + shortDetail + ' Try a normal browser tab, or press F11.'
     };
     if (kind === 'unsupported') return {
       status: 'This browser does not support fullscreen for the reader.' + detail + ' Press F11 for a full-screen window instead.',
-      toast: 'This browser does not support fullscreen. Press F11 instead.'
+      toast: 'This browser does not support fullscreen.' + shortDetail + ' Press F11 instead.'
     };
     if (kind === 'gesture') return {
       status: 'Fullscreen did not start — this tap did not reach the browser as a user gesture.' + detail + ' Tap the Fullscreen button directly (not through an overlay or a second tap), or press F11 for a full-screen window.',
-      toast: 'That tap was not counted as a user gesture. Tap Fullscreen directly, or press F11.'
+      toast: 'That tap was not counted as a user gesture.' + shortDetail + ' Tap Fullscreen directly, or press F11.'
     };
     return {
       status: 'Fullscreen did not start.' + detail + ' If it keeps failing, press F11 for a full-screen window.',
-      toast: 'Fullscreen did not start. Press F11 for a full-screen window.'
+      toast: 'Fullscreen did not start.' + shortDetail + ' Press F11 for a full-screen window.'
     };
   }
   function fullscreenError(message, kind) {
