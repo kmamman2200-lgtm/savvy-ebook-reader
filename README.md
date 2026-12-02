@@ -9,10 +9,28 @@ Live site: https://kmamman2200-lgtm.github.io/savvy-ebook-reader/
 - Upload a PDF in your browser: the file is read locally (FileReader) and saved in the browser's IndexedDB. **Nothing is uploaded to any server.**
 - PDF reader (PDF.js from CDN): page-by-page canvas rendering, next/prev, zoom, page number, dark/light mode, bookmark/resume (last page saved in localStorage).
 - Offline: service worker caches the app shell. Books saved in IndexedDB can be read offline on the same device/browser.
-- EPUB: **coming soon** — see `epub.html`. Not faked.
+- EPUB reader (`epub.html`, `epub.js`): real EPUB reading with ePub.js — see Phase 06 below.
+- PDF reader (`reader.html`, `reader.js`) and EPUB reader share `reader-shared.js` (prefs, progress, bookmarks, highlights, notes — all local only).
+
+## Phase 06 — Advanced Hybrid Ebook Reader (2026-12-02)
+Three reading modes, in both readers, switchable from the toolbar (mode is remembered per reader):
+1. **Smart Reading** (reflowable, Kindle-like): PDF text is extracted with PDF.js and shown as real flowing text; EPUB is rendered reflowably with ePub.js. Font size, line height, margins, paragraph spacing, serif/sans font, Light / Paper / Sepia / Night themes, progress, chapter/TOC nav, in-book search, bookmarks, highlights, notes, and position restore. Bangla stays as Unicode text in this mode — it is never converted into images.
+2. **Original Page Mode**: PDF pages rendered on canvas at true proportions (fit-to-width / fit-to-height, zoom, fullscreen, lazy page thumbnails, go-to-page). EPUB keeps the publisher's own layout in a paginated spread view.
+3. **Realistic Flipbook**: page-turn animation with a 3D turning leaf, shadows and a centre spine; works for PDF and EPUB; turn by tapping a page edge, swiping, or ← → keys; two-page spread on wide screens, single page on phones. Respects `prefers-reduced-motion` (turn becomes an instant swap). Optional page-turn sound is **off by default** and is a tiny WebAudio noise — no audio file.
+- Toolbar (premium, minimal, auto-hides after 4 s idle while reading; reappears on mouse move / touch / key): book title, back to library, mode selector, Contents, Search, font settings, theme, bookmark, notes, progress bar + % + pages left, fullscreen.
+- Progress, bookmarks, highlights and notes are saved per book in localStorage/IndexedDB on this device only and restore on reopen. Chapters/pages are loaded lazily (PDF text per page, thumbnails on scroll into view, flipbook keeps only nearby page snapshots) so long books do not load everything at once.
+- Shortcuts: ← → turn pages, F flipbook toggle, B bookmark, Esc close panels / exit fullscreen.
+
+### Content engines (why these)
+- **PDF: PDF.js** (CDN, cdnjs 3.11.174) — already used by this site; renders pages to canvas and extracts text for Smart Reading.
+- **EPUB: ePub.js 0.3.93** (CDN, jsdelivr) **+ JSZip 3.10.1** (cdnjs) — the standard free client-side EPUB library; renders reflowable chapters, gives the table of contents, CFI locations for resume/bookmarks/highlights, and full-text search across spine items. If the CDN fails to load, the EPUB page says so plainly instead of faking a book.
 
 ## Honest protection limits
 Best-effort only on a free static site: no download button, canvas pages (not a file link), right-click save blocked, copy/print disabled in the viewer, name/email watermark on each page. This deters casual sharing. **It does not stop screenshots or screen recording.** Real DRM needs a paid server — not included here.
+- Right-click / text-selection disabling is **UI friction only, not security** — it is stated as such on the reader pages.
+- **No website can fully block OS screenshots** (Windows Snipping Tool, macOS screenshot, phone screenshot buttons capture outside the browser). This site blanks the page on focus loss / screenshot keys and watermarks every page so a leak is traceable; true blocking needs a native app (Android FLAG_SECURE / iOS screenshot detection).
+- Flipbook page-turn sound is off by default; the EPUB flipbook leaf is a plain turning page (no rendered page image on the leaf itself — the new page appears underneath when the turn finishes), and EPUB "Original Page" mode preserves the EPUB's own layout rather than a fixed PDF-style page image.
+- Tested 2026-12-02: `node --check` passes for all JS files; shared-core logic (prefs/bookmarks/progress) passes a Node stub test; all pages return 200 locally and live. No headless browser was available in this environment, so the three modes were **not** click-tested in a real browser with a real PDF/EPUB — that live interaction test still needs a browser check.
 
 ## For the publisher — how to add a real book
 1. Open the live site, go to Upload, type your name/email for the watermark, choose the book PDF, and click "Save book in this browser & Open Reader".
