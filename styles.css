@@ -1195,6 +1195,13 @@ body.dark .empty-drop:hover{background:#1E3A2E}
    ============================================================ */
 .float-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:55;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;width:min(680px,calc(100vw - 16px));box-sizing:border-box;padding:8px 12px;background:#102B24;color:#F4F7F3;border:1px solid #2C4237;border-radius:999px;box-shadow:0 8px 24px rgba(10,31,25,.35)}
 .float-nav-btn{min-height:44px;min-width:44px;padding:6px 12px;border-radius:999px;border:1px solid rgba(244,247,243,.35);background:transparent;color:#F4F7F3;font:inherit;font-weight:700;cursor:pointer}
+/* Compact Prev/Next (2026-12-03): the floating bar's Prev/Next are
+   chevron-only — the "‹ Prev" / "Next ›" words took too much room.
+   The buttons stay 44×44px touch targets (no shrink below 44px);
+   the accessible name lives on aria-label + title, so screen
+   readers still announce "Previous page" / "Next page". The freed
+   width goes to the scrubber (.float-scrub-wrap flex:1). */
+.float-nav-btn.float-nav-chev{flex:0 0 auto;width:44px;padding:6px 0;font-size:24px;line-height:1}
 .float-nav-btn:hover{background:rgba(244,247,243,.14)}
 .float-nav-btn:focus-visible{outline:3px solid #E9C46A;outline-offset:2px}
 .float-pill{font-weight:700;font-size:15px;white-space:nowrap}
