@@ -727,6 +727,43 @@
       zoomBadgeTimer = setTimeout(function () { if (zoomBadgeEl) zoomBadgeEl.classList.remove('show'); }, 900);
     } catch (e) {}
   }
+  // ---- FIT-PAGE (2026-12-03): how much screen the reading view really
+  // gets, measured from the live DOM — never a magic 0.82 fudge.
+  // While a book is open the header/hero/progress/footer are hidden
+  // (body.is-reading), so the only chrome is the sticky slim toolbar
+  // above the stage, the shell/stage padding and margin, and the
+  // floating bar below it. A page sized to the box this returns is
+  // fully visible at 100% zoom — in a normal window AND in fullscreen
+  // (the toolbar, shell padding and stage padding all change there,
+  // so they are measured here, not assumed). Returns { top,
+  // availH, floatReserve }: top = the view's top edge in viewport
+  // coordinates when the document is scrolled to the top; availH =
+  // the height a page/view may take and still end above the floating
+  // bar. Minimum 200px so a tiny window never yields a zero/negative
+  // box. No-ops gracefully (returns a rough box) if elements are
+  // missing — callers must still clamp.
+  function fitSpace() {
+    var vh = window.innerHeight || 0;
+    var top = 0;
+    var bar = document.getElementById('readerToolbar');
+    top += bar ? Math.round(bar.getBoundingClientRect().height) : 68;
+    var shell = document.getElementById('readerShell');
+    if (shell) {
+      var sc = window.getComputedStyle(shell);
+      top += parseFloat(sc.paddingTop) || 0;
+    }
+    var stage = document.getElementById('readerStage');
+    if (stage) {
+      var st = window.getComputedStyle(stage);
+      top += (parseFloat(st.marginTop) || 0) + (parseFloat(st.paddingTop) || 0);
+    }
+    var floatReserve = 0;
+    var nav = document.querySelector('.float-nav');
+    if (nav && nav.offsetHeight) {
+      floatReserve = Math.max(0, vh - Math.round(nav.getBoundingClientRect().top)) + 8;
+    }
+    return { top: top, availH: Math.max(200, Math.round(vh - top - floatReserve)), floatReserve: floatReserve };
+  }
   // ---- Slim toolbar: "Aa / Settings" popover (2026-12-02) --------------
   // One toggle button in the slim bar opens the popover that holds
   // every displaced control (same ids, so reader.js / epub.js wiring
@@ -777,7 +814,7 @@
     isFullscreen: isFullscreen, requestFullscreenEl: requestFullscreenEl,
     requestFullscreenWithRetry: requestFullscreenWithRetry,
     attachPinchZoom: attachPinchZoom, attachWheelZoom: attachWheelZoom,
-    showZoomBadge: showZoomBadge,
+    showZoomBadge: showZoomBadge, fitSpace: fitSpace,
     fullscreenFailureKind: fullscreenFailureKind,
     fullscreenFailureText: fullscreenFailureText,
     exitFullscreenDoc: exitFullscreenDoc,
