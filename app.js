@@ -202,18 +202,21 @@ document.addEventListener('DOMContentLoaded',()=>{
       btns.forEach(function(b){ if(b) b.disabled=false; });
     }
   }
-  // Featured sample cards (data-sample="pdf|epub") share this one
-  // delegated handler, so cards added later work the same way.
+  // The hero "Open the sample" button and the shelf cards share this
+  // one delegated handler. The status line is the one beside the
+  // clicked button (hero or card), falling back to the card's line.
   document.addEventListener('click',function(e){
     var t=e.target && e.target.closest ? e.target.closest('[data-sample]') : null;
     if(!t) return;
     var kind=t.getAttribute('data-sample');
     var isEpub=kind==='epub';
+    var scope=t.closest('.book,.hero-sample');
+    var statusEl=scope ? scope.querySelector('.sample-status') : null;
     loadSample(
-      isEpub ? 'test-books/sample-test-2chapter.epub' : 'test-books/sample-test-3page.pdf',
-      isEpub ? 'sample-test-2chapter.epub' : 'sample-test-3page.pdf',
+      isEpub ? 'test-books/vocab-savvy-sample.epub' : 'test-books/vocab-savvy-sample.pdf',
+      isEpub ? 'vocab-savvy-sample.epub' : 'vocab-savvy-sample.pdf',
       isEpub ? 'application/epub+zip' : 'application/pdf',
-      document.getElementById(isEpub ? 'sampleStatusEpub' : 'sampleStatusPdf'),
+      statusEl || document.getElementById(isEpub ? 'sampleStatusEpub' : 'sampleStatusPdf'),
       t
     );
   });
@@ -307,34 +310,5 @@ document.addEventListener('DOMContentLoaded',()=>{
   document.getElementById('clearBtn').addEventListener('click',async()=>{if(!confirm('Delete all saved books from this browser? Your collections and reading streak on this device will be cleared too.'))return;const db=await openDB();db.transaction(STORE,'readwrite').objectStore(STORE).clear();localStorage.removeItem('savvyLastPage');/* C1/M7: also drop per-book progress/bookmarks/highlights/notes, or they orphan. */Object.keys(localStorage).forEach(function(k){if(k.indexOf('savvyReader:')===0||k.indexOf('savvyLastPage:')===0)localStorage.removeItem(k);});/* Engagement loops: collections + reading days live under their own keys — clear them too, or they point at deleted books. */try{ localStorage.removeItem('savvyReaderCollections.v1'); }catch(e){} renderList(); renderContinue(); renderStreak(); renderCollections(); if(window.SavvyReader&&SavvyReader.toast) SavvyReader.toast('All saved books deleted from this browser.');});
 });
 
-// HERO EXPERIENCE (2026-12-02): gentle scroll parallax for the home hero
-// photo panel only — the photo drifts up to ±10px with scroll (transform
-// only, per DESIGN-V2-HUMAN-NATURE.md §4.1). The copy panel never moves.
-// Skipped under prefers-reduced-motion, on touch devices, while the tab
-// is hidden, and while the hero is off-screen; rAF-throttled. No-ops on
-// reader/epub pages (no .hero on those pages).
-(function heroParallax(){
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  if (window.matchMedia('(pointer: coarse)').matches) return;
-  var photo = document.querySelector('.hero-photo');
-  var hero = document.querySelector('.hero');
-  if (!photo || !hero) return;
-  var visible = true, ticking = false;
-  function update(){
-    ticking = false;
-    if (!visible || document.hidden) return;
-    var rect = hero.getBoundingClientRect();
-    var progress = Math.min(1, Math.max(0, -rect.top / window.innerHeight));
-    photo.style.transform = 'translateY(' + ((progress - 0.5) * 20).toFixed(1) + 'px)';
-  }
-  function onScroll(){ if (!ticking) { ticking = true; requestAnimationFrame(update); } }
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(function(entries){
-      visible = entries[0].isIntersecting;
-      if (visible) update();
-    }, { threshold: 0 }).observe(hero);
-  }
-  window.addEventListener('scroll', onScroll, { passive: true });
-  document.addEventListener('visibilitychange', function(){ if (!document.hidden) update(); });
-  update();
-})();
+// (Hero photo parallax removed with the hero photo: the hero now shows
+// one real book cover, which does not drift on scroll.)
