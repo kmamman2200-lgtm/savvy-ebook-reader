@@ -4,6 +4,12 @@ Free static ebook PDF reader, hosted free on GitHub Pages. No server, no payment
 
 Live site: https://kmamman2200-lgtm.github.io/savvy-ebook-reader/
 
+## Design v2 — professional + human + live (2026-12-02)
+- Palette: ice blue + deep pine + warm stone/ivory, sparing warm amber accent. Generous whitespace, strict grid, one focal point per screen. All text AA 4.5:1, on solid or heavily-shielded surfaces — never on busy photo areas.
+- Human nature photos in `images/nature-v2/` (Pexels, free licence): `reader-hillside.jpg` (hero — a reader on a grassy hillside), `snowy-ridge.jpg` (hiker silhouette, Martina Žepina), `mountain-lake.jpg` (person by a lake, Rachel Claire), `snowy-dawn.jpg` (hiker at dawn, Krivec Ales). Swap the four `--img-*` URLs in `styles.css` to change every photo on the site.
+- Live feel: gentle hero drift + floating mist (transform/opacity only), soft fade-in — all off under `prefers-reduced-motion`.
+- **Button system (one system, everywhere):** Primary (filled deep pine), Secondary (outline), Ghost (text), Danger — sizes sm 36px / md 44px / lg 52px, fixed height/padding/font/radius. One primary per screen/section; hover lift+darken, amber focus-visible ring, active press, disabled muted. Book-card CTAs are Secondary (equal choices, no competing filled buttons); hero primary is ivory-filled on the dark panel; toolbar actions are Secondary sm with a single Primary sm ("Bookmark this page/place"). JS-generated list/TOC/delete buttons are styled through `.result-list button` / `.toc-item` CSS, not browser defaults.
+
 ## What works
 - Home page with SAVVY branding, library grid (Sample Book 1 / Sample Book 2 placeholders — replace with real books).
 - Upload a PDF in your browser: the file is read locally (FileReader) and saved in the browser's IndexedDB. **Nothing is uploaded to any server.**
