@@ -5,11 +5,13 @@ small real sample files made for this test only. Nothing here is a real book.
 
 - **Live site:** https://kmamman2200-lgtm.github.io/savvy-ebook-reader/
 - **Test files** (in `../test-books/`):
-  - `sample-test-3page.pdf` — 3-page sample PDF. Page 1 English, page 2 Bangla,
-    page 3 English. Every page is headed "SAMPLE — test content only" and has a
-    big page number, so flipbook spreads are easy to tell apart.
-  - `sample-test-2chapter.epub` — 2-chapter sample EPUB. Chapter 1 English,
-    Chapter 2 Bangla. Also labelled "SAMPLE — test content only" throughout.
+  - `sample-test-3page.pdf` — 3-page "Vocab Savvy" sample excerpt (the same
+    file as the live `vocab-savvy-sample.pdf`). Page 1 cover, page 2 "One quiet
+    hour" (English + Bangla), page 3 "A few words to keep". Page 2 is
+    numbered, so flipbook spreads are easy to tell apart.
+  - `sample-test-2chapter.epub` — 3-chapter sample EPUB, "A Quiet Morning to Begin"
+    (English + Bangla; chapter 2 is Bangla, chapter 3 is "Five Words to Keep").
+    Labelled "SAVVY Publications · Sample excerpt" on the cover only.
 - **Fixes under test:** C1 home upload → open, C2 Smart-view highlight,
   C4 EPUB flipbook leaf, H1 PDF flipbook spread geometry.
 
@@ -154,7 +156,7 @@ turning leaf shows a snapshot of the real page content, not a blank leaf.
    **"Clear saved books from this browser"** again (optional but keeps the test
    clean), or just upload alongside the PDF.
 2. Under "Upload a PDF or EPUB book", click **Choose File** and pick
-   `sample-test-2chapter.epub`.
+   `sample-test-2chapter.epub` (local test file — the "A Quiet Morning to Begin" excerpt).
 3. Click **"Save book in this browser & Open Reader"**.
 
 **Expected result:**
@@ -243,10 +245,10 @@ Copy this table and fill it in:
 
 ## Files used
 
-- `../test-books/sample-test-3page.pdf` — built with Python reportlab 5.1.3
-  (free, installed in a throwaway venv), Noto Sans Bengali embedded for the
-  Bangla page. Verified: 3 pages, text extractable on all pages including
-  Bangla (p. 2).
-- `../test-books/sample-test-2chapter.epub` — built with Python stdlib
+- `../test-books/sample-test-3page.pdf` — the live "Vocab Savvy" sample
+  excerpt (identical to `vocab-savvy-sample.pdf`), built with WeasyPrint 70.0.
+  Verified: 3 pages, text extractable on all pages including Bangla (p. 2).
+- `../test-books/sample-test-2chapter.epub` — the "A Quiet Morning to Begin"
+  sample excerpt (3 chapters, English + Bangla), built with Python stdlib
   `zipfile` only (EPUB 3, `mimetype` first and stored, valid XML throughout).
-  Verified: opens as a valid EPUB, both chapters present, Bangla in ch. 2.
+  Verified: opens as a valid EPUB, all three chapters present, Bangla in ch. 2.
