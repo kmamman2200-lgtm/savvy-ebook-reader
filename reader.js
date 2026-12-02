@@ -616,7 +616,6 @@ document.addEventListener('DOMContentLoaded', function () {
     status('Opening the free sample…');
     try {
       var res = await fetch('test-books/vocab-savvy-sample.pdf');
-      if (!res.ok) res = await fetch('test-books/sample-test-3page.pdf');
       if (!res.ok) throw new Error('Sample file could not be loaded (' + res.status + ').');
       var buf = await res.arrayBuffer();
       var id = 'local-vocab-savvy-sample.pdf';
