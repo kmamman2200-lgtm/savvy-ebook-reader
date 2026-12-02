@@ -74,13 +74,23 @@
   // show the guard, or the overlay traps the reader (see dismissGuard).
   // So blur only blanks the page when the whole document really lost
   // focus, checked after a short delay.
+  // FIX AGENT H (2026-12-02): the guard used to hide 400ms AFTER the
+  // page regained focus / became visible. In that window the guard
+  // (fixed inset:0, z-index 120) still covered the toolbar (z-index
+  // 70), so the first tap after coming back dismissed the guard
+  // instead of reaching the toolbar button — the toolbar looked
+  // "covered" and needed a second tap. Hide it at once when the user
+  // is back, so the first tap lands on the toolbar. The 3-second lock
+  // after a real screenshot key is still respected: while locked the
+  // guard stays up and keeps eating taps, exactly as intended.
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) showGuard(); else hideGuard(400);
+    if (document.hidden) showGuard();
+    else if (Date.now() >= guardLockedUntil) hideGuard(0);
   });
   window.addEventListener('blur', function () {
     setTimeout(function () { if (!document.hasFocus()) showGuard(); }, 150);
   });
-  window.addEventListener('focus', function () { hideGuard(400); });
+  window.addEventListener('focus', function () { if (Date.now() >= guardLockedUntil) hideGuard(0); });
   window.addEventListener('pagehide', function () { showGuard(); });
 
   // --- Screenshot / print shortcuts ---------------------------------------
