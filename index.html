@@ -31,28 +31,10 @@
   <nav><a href="index.html">Home</a> <a href="reader.html">Reader</a> <a href="epub.html">EPUB</a></nav>
 </header>
 <main class="container" id="main">
-  <!-- First-visit onboarding (2026-12-02): a dismissible welcome that
-       never blocks the page — a normal in-flow banner, not a modal or
-       overlay. Dismissal is remembered in localStorage
-       (savvyReaderWelcomeDismissed). The one primary action opens a
-       real free sample immediately: the site's own 3-page test PDF is
-       fetched, saved in this browser only, and opened in the reader —
-       no upload, no account, no sign-up. -->
-  <div class="welcome-banner" id="welcomeBanner" role="region" aria-label="Welcome to the SAVVY reader">
-    <div class="welcome-text">
-      <p class="welcome-title">New here? Read a free sample in seconds.</p>
-      <p class="muted">No account, no upload, no sign-up. Tap below and a free sample opens in the reader — saved in your browser only, just like a book you upload yourself.</p>
-    </div>
-    <p class="welcome-actions">
-      <button class="btn btn-primary" id="welcomeSampleBtn" type="button">Try a free sample</button>
-      <button class="btn btn-ghost" id="welcomeDismissBtn" type="button" aria-label="Dismiss the welcome message">Dismiss</button>
-    </p>
-  </div>
-
   <section class="hero nature-hero">
     <div class="hero-copy">
       <span class="eyebrow">Premium Reader — Free</span>
-      <h1>Read SAVVY books — anywhere, even offline.</h1>
+      <h1>Read SAVVY books anywhere, even offline.</h1>
       <p>A free, premium ebook reader for SAVVY Publications. Read PDF, EPUB and ebook books — page by page, or as a flipbook, just like a real book.</p>
       <p class="format-badges" aria-label="Supported formats">
         <span class="format-badge">PDF</span>
@@ -60,9 +42,8 @@
         <span class="format-badge">Ebook — all formats</span>
       </p>
       <div class="hero-actions">
-        <a class="btn btn-primary-on-dark btn-lg" href="#upload">Upload a book to read</a>
-        <a class="btn btn-ghost btn-lg" href="reader.html">Open Reader →</a>
-        <button class="btn btn-ghost btn-lg" type="button" data-share="reader">Share this reader</button>
+        <a class="btn btn-primary-on-dark btn-lg" href="reader.html">Open the Reader</a>
+        <a class="btn btn-ghost btn-lg" href="#upload">Upload a PDF</a>
       </div>
       <p class="hero-note">Free • Offline reading • No account needed • Watermark protected</p>
       <a class="hero-scroll-cue" href="#how-title">See how it works
@@ -76,33 +57,16 @@
     </figure>
   </section>
 
-  <div class="notice"><strong>How upload works — please read:</strong> When you choose a PDF or EPUB below, the file is read <strong>in your own browser only</strong>. It is <strong>not sent to any server</strong> — there is no server here, this is a free static site. The book is saved in <strong>your browser's own storage (IndexedDB)</strong> on this device, so you can read it offline later on this same device and browser. If you clear your browser data, or use another device, you will need to upload the file again. This is local-browser reading only for now.</div>
-
 <!-- Engagement loop: pick up where you left off + your reading streak.
      Both are built from real data saved in THIS browser only: the last
      page of each saved book, and the days you actually read a page.
-     With no reading yet, this shows an honest empty state — no streak
-     or progress is ever invented. -->
-<section class="card" id="continueSection" aria-labelledby="continue-title">
+     The section starts hidden and is only shown by app.js once a book
+     has real reading progress — no empty scaffolding on first visit. -->
+<section class="card" id="continueSection" aria-labelledby="continue-title" hidden>
 <h2 id="continue-title">Pick up where you left off</h2>
 <div id="continueReading"><p class="muted loading-shimmer">Loading your saved books…</p></div>
 <div id="streakBox" class="streak-box" aria-label="Your reading streak"></div>
 </section>
-
-  <!-- Free sample — instant value, zero friction. These are the reader's
-       own sample files already on this site (test-books/); tapping one
-       fetches it, saves it in this browser only via the same saveBook()
-       path as an upload, and opens it in the reader. No invented book. -->
-  <section class="card sample-card" id="free-sample" aria-labelledby="sample-title">
-    <h2 id="sample-title">Try a free sample — no upload, no sign-up</h2>
-    <p class="muted">These are this reader's own sample files, already on the site. Tap one and it opens in the reader, saved in your browser only — exactly like a book you upload yourself.</p>
-    <p class="sample-actions">
-      <button class="btn btn-primary btn-lg" id="samplePdfBtn" type="button">Read free PDF sample — 3 pages</button>
-      <button class="btn btn-secondary btn-lg" id="sampleEpubBtn" type="button">Read free EPUB sample — 2 chapters</button>
-    </p>
-    <p id="sampleStatus" class="muted" aria-live="polite"></p>
-    <p><button class="btn btn-ghost btn-sm" id="welcomeAgainBtn" type="button">Show the welcome message again</button></p>
-  </section>
 
   <section aria-labelledby="how-title">
     <h2 id="how-title">How it works</h2>
@@ -110,7 +74,7 @@
       <article class="step">
         <span class="step-num" aria-hidden="true">1</span>
         <h3>Upload a PDF or EPUB</h3>
-        <p class="muted">Choose a book file from your phone or computer. The format is detected automatically. The file stays in your browser — nothing is sent to a server. Or skip the upload: <a href="#free-sample">try a free sample</a> first.</p>
+        <p class="muted">Choose a book file from your phone or computer. The format is detected automatically. The file stays in your browser — nothing is sent to a server. Or skip the upload: <a href="#library">try a free sample</a> first.</p>
       </article>
       <article class="step">
         <span class="step-num" aria-hidden="true">2</span>
@@ -150,50 +114,9 @@
     </div>
   </section>
 
-  <!-- The library shelf (3D, 2026-12-02): the two real sample books
-       standing in 3D on a wooden shelf — hover or keyboard-focus pulls
-       a book out toward you. The third slot is honestly empty: a space
-       for a book you upload yourself, never a fake book. The buttons
-       use the same data-sample flow as the cards below. -->
-  <section class="library-wall" aria-labelledby="shelf-title">
-    <h2 id="shelf-title">Step into the library</h2>
-    <p class="muted">Two real sample books on the shelf — pull one out and open it. Your own uploaded books join them on the shelf below.</p>
-    <div class="shelf-scene">
-      <div class="shelf-row">
-        <article class="shelf-book">
-          <div class="shelf-book-face shelf-book-back" aria-hidden="true"></div>
-          <div class="shelf-book-face shelf-book-spine" aria-hidden="true"></div>
-          <div class="shelf-book-face shelf-book-pages" aria-hidden="true"></div>
-          <div class="shelf-book-face shelf-book-cover">
-            <h3 class="shelf-book-title">Sample book — PDF</h3>
-            <p class="shelf-book-meta">3 pages • Free to read</p>
-            <button class="btn btn-secondary btn-sm" type="button" data-sample="pdf">Open this book →</button>
-          </div>
-        </article>
-        <article class="shelf-book">
-          <div class="shelf-book-face shelf-book-back" aria-hidden="true"></div>
-          <div class="shelf-book-face shelf-book-spine" aria-hidden="true"></div>
-          <div class="shelf-book-face shelf-book-pages" aria-hidden="true"></div>
-          <div class="shelf-book-face shelf-book-cover epub-cover">
-            <h3 class="shelf-book-title">Sample book — EPUB</h3>
-            <p class="shelf-book-meta">2 chapters • Free to read</p>
-            <button class="btn btn-secondary btn-sm" type="button" data-sample="epub">Open this book →</button>
-          </div>
-        </article>
-        <div class="shelf-book shelf-book-empty">
-          <strong>Your book goes here</strong>
-          <p>Upload a PDF or EPUB and it takes its place on this shelf.</p>
-          <a class="btn btn-secondary btn-sm" href="#upload">Upload a book ↑</a>
-        </div>
-      </div>
-      <div class="shelf-plank" aria-hidden="true"></div>
-      <div class="shelf-shadow" aria-hidden="true"></div>
-    </div>
-  </section>
-
   <section id="library" aria-labelledby="featured-title">
     <h2 id="featured-title">Try the reader — real sample books</h2>
-    <p class="muted">Two real sample files to try the reader with — no account, no upload, saved in this browser only. Tap “Try this sample” and the file is saved in your browser, then the reader opens. Real SAVVY books will take their place when the publisher adds them.</p>
+    <p class="muted">Two real sample files to try the reader with — no account, no upload. Tap “Try this sample” and the reader opens.</p>
     <div class="cat-row" role="group" aria-label="Filter books by format">
       <button class="cat-chip active" data-cat="all" type="button">All</button>
       <button class="cat-chip" data-cat="pdf" type="button">PDF</button>
@@ -201,38 +124,29 @@
       <button class="cat-chip" data-cat="free" type="button">Free to read</button>
     </div>
     <p class="muted" id="catNote">Showing all books.</p>
-    <div class="grid featured-grid shelf-3d">
+    <div class="grid featured-grid">
       <article class="book featured" data-format="pdf" data-price="free">
-        <div class="book-cover">Sample book — PDF</div>
+        <div class="book-cover" aria-hidden="true"><span class="cover-format">PDF</span><span class="cover-sub">SAVVY • Free sample</span></div>
         <div class="book-body">
           <span class="format-badge small">PDF</span>
           <span class="format-badge small free">Free to read</span>
           <h3>Sample book — PDF (3 pages)</h3>
-          <p class="muted">A real 3-page sample PDF. Try page-by-page and flipbook reading — saved in this browser only, never uploaded.</p>
+          <p class="muted">A real 3-page sample PDF. Try page-by-page and flipbook reading.</p>
           <button class="btn btn-secondary" type="button" data-sample="pdf">Try this sample →</button>
           <p class="muted sample-status" id="sampleStatusPdf" aria-live="polite"></p>
         </div>
       </article>
       <article class="book featured" data-format="epub" data-price="free">
-        <div class="book-cover two">Sample book — EPUB</div>
+        <div class="book-cover two" aria-hidden="true"><span class="cover-format">EPUB</span><span class="cover-sub">SAVVY • Free sample</span></div>
         <div class="book-body">
           <span class="format-badge small">EPUB</span>
           <span class="format-badge small free">Free to read</span>
           <h3>Sample book — EPUB (2 chapters)</h3>
-          <p class="muted">A real 2-chapter sample EPUB. Try Smart Reading, Original Page and Flipbook modes — saved in this browser only, never uploaded.</p>
+          <p class="muted">A real 2-chapter sample EPUB. Try Smart Reading, Original Page and Flipbook modes.</p>
           <button class="btn btn-secondary" type="button" data-sample="epub">Try this sample →</button>
           <p class="muted sample-status" id="sampleStatusEpub" aria-live="polite"></p>
         </div>
       </article>
-    </div>
-    <div class="keep-exploring">
-      <h3>Keep exploring</h3>
-      <p class="muted">Tried a sample? Your saved books are just below — or open a reader directly.</p>
-      <p class="btn-row">
-        <a class="btn btn-secondary" href="#saved-library">My saved books ↓</a>
-        <a class="btn btn-ghost" href="reader.html">Open PDF reader →</a>
-        <a class="btn btn-ghost" href="epub.html">Open EPUB reader →</a>
-      </p>
     </div>
   </section>
 
@@ -242,22 +156,18 @@
       <article class="why-card">
         <h3>Read offline</h3>
         <p class="muted">Saved books open with no internet, on this device and browser.</p>
-        <p class="limit">Limit: books are saved in this browser only — another device must upload the file again.</p>
       </article>
       <article class="why-card">
         <h3>Flipbook pages</h3>
         <p class="muted">Turn pages like a real book, with a page-flip animation — for PDF and EPUB.</p>
-        <p class="limit">Flipbook mode works in both readers — for PDF and EPUB.</p>
       </article>
       <article class="why-card">
         <h3>Watermark protection</h3>
         <p class="muted">No download button, pages shown as images, and your name watermarked on every page.</p>
-        <p class="limit">Limit: honest note — no website can fully stop OS-level screenshots; this deters casual sharing.</p>
       </article>
       <article class="why-card">
         <h3>No account needed</h3>
         <p class="muted">No password, no sign-up. Open the site and start reading.</p>
-        <p class="limit">Limit: there is no server account, so nothing syncs to another device.</p>
       </article>
     </div>
   </section>
@@ -272,7 +182,7 @@
       <span class="eyebrow">A quiet hour</span>
       <h2 id="moment-title">Slow reading, wherever the day finds you</h2>
       <p class="muted">Your last page is saved in this browser, so a quiet hour under a tree and a quiet hour at home pick up on the same page — even with no internet.</p>
-      <p class="muted">Reading is better shared: send the reader to a friend and they can open it free, with no account. Reader reviews will appear on this site only once real readers have left them — nothing here is made up, and no reader counts are shown because none are collected.</p>
+      <p class="muted">Reading is better shared: send the reader to a friend and they can open it free, with no account.</p>
       <p class="btn-row"><a class="btn btn-secondary" href="#upload">Upload a book to read</a> <button class="btn btn-ghost" type="button" data-share="reader">Share this reader</button></p>
     </div>
     <figure class="reading-moment-photo">
@@ -298,9 +208,10 @@
 
   <!-- Your saved books — the on-page library: search, format filter and
        sort over the books saved in this browser (uploads + samples),
-       with continue-reading progress from real stored progress. No
-       dead ends: the empty state offers a sample book or an upload. -->
-  <section class="card" id="saved-library" aria-labelledby="saved-title">
+       with continue-reading progress from real stored progress. The
+       section starts hidden and is only shown by app.js once a book
+       is saved in this browser — no empty scaffolding on first visit. -->
+  <section class="card" id="saved-library" aria-labelledby="saved-title" hidden>
     <h2 id="saved-title">Your saved books (this browser only)</h2>
     <p class="muted">Books you uploaded or tried as samples, saved in this browser. Search, filter and sort them — and pick up where you left off. Nothing here leaves your device.</p>
     <div class="library-controls">
@@ -335,8 +246,10 @@
 
   <!-- Engagement loop: my collections — reader-made shelves for the books
        saved in this browser. Nothing is pre-filled; a collection holds real
-       saved books only, and it lives in this browser only. -->
-  <section class="card" id="collectionsSection" aria-labelledby="collections-title">
+       saved books only, and it lives in this browser only. The section
+       starts hidden and is only shown by app.js once a book is saved,
+       so there is never an empty shelf on first visit. -->
+  <section class="card" id="collectionsSection" aria-labelledby="collections-title" hidden>
     <h2 id="collections-title">My collections</h2>
     <p class="muted">Your own shelves — group your saved books however you like: by subject, by mood, by what to read next. Collections are saved in this browser only and do not sync to other devices.</p>
     <form id="newCollectionForm">
@@ -348,31 +261,15 @@
     <div id="collectionsList"><p class="muted">No collections yet.</p></div>
   </section>
 
-  <section class="card" aria-labelledby="reviews-title">
-    <h2 id="reviews-title">Reader reviews — coming soon</h2>
-    <p class="muted">Reviews and star ratings will appear here once real readers have read and rated books on this site. There are no reviews yet — none have been invented — and this space is waiting for the first real one.</p>
-  </section>
-
-  <section class="card">
-    <h2>Protection — honest note</h2>
-    <div class="warning"><strong>This is best-effort protection on a free static site, not unbreakable DRM.</strong> The reader has: no download button, pages shown as images (canvas) instead of a file link, right-click save blocked, copy and print disabled in the viewer, <strong>screenshot protection — the page blanks itself when you switch away, press PrintScreen, or use a screenshot shortcut</strong>, and your name/email watermarked in tiles across each page. This deters casual sharing and makes a leaked screenshot traceable. <strong>It does not fully stop screenshots or screen recording</strong> — the phone/computer operating system can always capture the screen, and no website can block that. True blocking needs a native app (Android FLAG_SECURE / iOS screenshot detection). For stronger protection a paid server and real DRM would be needed later.</div>
-    <p>EPUB books: see the <a href="epub.html">EPUB reader</a> — real EPUB reading with Smart Reading, Original Page and Flipbook modes (Phase 06).</p>
-  </section>
-
-  <section class="card" id="about">
-    <h2>About, Contact, Privacy, Terms &amp; FAQ</h2>
-    <p class="muted">About, Contact, Privacy, Terms and a FAQ are being built in Part 14 of the premium plan. They'll be linked here as soon as they exist — no placeholder pages are linked in the meantime.</p>
-  </section>
 </main>
 <footer>
   <strong>SAVVY Publications</strong> — Free premium ebook reader • PDF • EPUB • Ebook, all formats • Built with PDF.js • No server, no payment, no account needed.<br>
-  <span class="footer-links"><a href="#about">About</a> • <a href="#about">Contact</a> • <a href="#about">Privacy</a> • <a href="#about">Terms</a> • <a href="#about">FAQ</a> <span class="muted">(pages coming in Part 14)</span></span><br>
+  <span class="muted">Your books are saved in this browser only — nothing is uploaded to a server.</span><br>
   <span class="muted">Nature imagery: original illustrations generated for SAVVY Publications.</span>
 </footer>
 <script src="anti-screenshot.js"></script>
 <script src="reader-shared.js"></script>
 <script src="library-3d.js"></script>
-<script src="reader-shared.js"></script>
 <script src="app.js"></script>
 <script src="share.js"></script>
 <script>
