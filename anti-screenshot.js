@@ -19,18 +19,49 @@
       + '<div class="guard-title">⛔ Screenshot blocked</div>'
       + '<p>Screenshots are disabled in this reader. The page is hidden while this warning is shown.</p>'
       + '<p class="guard-small">A small footer mark shows your account name, so a shared screenshot can be traced.</p>'
+      + '<p><button type="button" class="guard-dismiss" id="guardDismiss">Dismiss — Esc</button></p>'
+      + '<p class="guard-small">Tap anywhere or press Esc to dismiss.</p>'
       + '</div>';
     document.body.appendChild(guard);
   }
   var hideTimer = null;
-  function showGuard() {
+  // Screenshot-key / print lock: for a few seconds after a real
+  // screenshot or print attempt the guard cannot be dismissed, so the
+  // captured image still shows the warning, not the book page. Blur /
+  // tab-hide guards are never locked — they must always be dismissible.
+  var guardLockedUntil = 0;
+  function showGuard(lockMs) {
     guard.classList.add('on');
+    if (lockMs) guardLockedUntil = Date.now() + lockMs;
     if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
   }
   function hideGuard(delayMs) {
     if (hideTimer) clearTimeout(hideTimer);
     hideTimer = setTimeout(function () { guard.classList.remove('on'); }, delayMs || 0);
   }
+  // Dismiss the guard (Escape / tap). The trap this fixes: the guard
+  // used to appear on window blur and NEVER go away — clicking into the
+  // EPUB rendition (an iframe) fires blur on the top window, and focus
+  // never returns to it while the reader keeps reading inside the
+  // iframe, so the overlay covered every click forever. Dismissing is
+  // always allowed except inside the short screenshot-key lock above,
+  // and the failsafe below hides the guard whenever the page is focused
+  // and the user interacts with it, so it can never trap the book.
+  function dismissGuard() {
+    if (Date.now() < guardLockedUntil) return;
+    hideGuard(0);
+  }
+  guard.addEventListener('click', dismissGuard);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && guard.classList.contains('on')) dismissGuard();
+  });
+  // Failsafe: if the page is focused and the user is interacting with
+  // it, the guard has no business staying up.
+  ['pointerdown', 'keydown'].forEach(function (ev) {
+    document.addEventListener(ev, function () {
+      if (guard.classList.contains('on') && document.hasFocus() && Date.now() >= guardLockedUntil) hideGuard(0);
+    }, { passive: true });
+  });
   // Expose for the reader so a page re-render can re-hide the guard.
   window.savvyShowGuard = showGuard;
   window.savvyHideGuard = hideGuard;
@@ -38,10 +69,17 @@
   // --- Blank the page when it loses focus / becomes hidden -----------------
   // Screenshot tools (Snipping Tool, Win+Shift+S, Cmd+Shift+4, phone
   // screenshot) usually take focus away from the page first — blank it then.
+  // BUT: clicking into the EPUB rendition (an iframe) also fires blur on
+  // the top window, while document.hasFocus() stays true — that must NOT
+  // show the guard, or the overlay traps the reader (see dismissGuard).
+  // So blur only blanks the page when the whole document really lost
+  // focus, checked after a short delay.
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) showGuard(); else hideGuard(400);
   });
-  window.addEventListener('blur', function () { showGuard(); });
+  window.addEventListener('blur', function () {
+    setTimeout(function () { if (!document.hasFocus()) showGuard(); }, 150);
+  });
   window.addEventListener('focus', function () { hideGuard(400); });
   window.addEventListener('pagehide', function () { showGuard(); });
 
@@ -58,7 +96,9 @@
     if (isPrintScreen || isShotCombo || isPrint) {
       e.preventDefault();
       e.stopPropagation();
-      showGuard();
+      // Lock the guard for the same 3 seconds it stays up, so a tap or
+      // Esc cannot un-blank the page while the screenshot is taken.
+      showGuard(3000);
       // Blank for at least 3 seconds so a screenshot taken at that moment
       // captures the warning, not the book page. Also try to clear the
       // clipboard (PrintScreen on Windows copies to clipboard).
