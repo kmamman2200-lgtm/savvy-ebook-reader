@@ -43,51 +43,82 @@
   </section>
 
   <div class="reader-shell" id="readerShell">
+  <!-- Slim toolbar (2026-12-02): ONE sticky bar — page nav, mode switch,
+       Contents, Bookmark, Aa Settings, Fullscreen. Everything else
+       (font, theme, line height, margins, zoom, presets, go-to, search,
+       bookmarks list, sound, share) lives in the Aa Settings popover
+       below, with the SAME element ids, so reader.js wiring is
+       untouched. The duplicate Theme button is gone — the theme
+       <select> in the popover is the one theme control. The
+       Fullscreen button keeps its id/class hooks untouched. -->
   <div class="reader-toolbar" id="readerToolbar" role="toolbar" aria-label="Reader controls">
-    <div class="toolbar-row">
-      <a class="btn btn-secondary btn-sm toolbar-back" href="index.html">← Library</a>
-      <h2 id="bookTitle" class="reader-title">No book loaded yet — upload one from the home page to start reading.</h2>
+    <div class="slim-bar">
+      <div class="page-nav" role="group" aria-label="Page navigation">
+        <button class="btn btn-secondary btn-sm" id="prevBtn" type="button">← Previous</button>
+        <span id="pageInfo" aria-live="polite">Page — of —</span>
+        <button class="btn btn-secondary btn-sm" id="nextBtn" type="button">Next →</button>
+      </div>
       <div class="mode-switch" role="group" aria-label="Reading mode">
         <button type="button" data-mode-btn="smart" aria-pressed="true">Smart Reading</button>
         <button type="button" data-mode-btn="original" aria-pressed="false">Original Page</button>
         <button type="button" data-mode-btn="flipbook" aria-pressed="false">Flipbook</button>
       </div>
-    </div>
-    <div class="toolbar-row toolbar">
-      <button class="btn btn-secondary btn-sm" id="prevBtn" type="button">← Previous</button>
-      <span id="pageInfo">Page — of —</span>
-      <button class="btn btn-secondary btn-sm" id="nextBtn" type="button">Next →</button>
-      <button class="btn btn-secondary btn-sm" id="zoomOut" type="button" aria-label="Zoom out">Zoom −</button>
-      <button class="btn btn-secondary btn-sm" id="zoomIn" type="button" aria-label="Zoom in">Zoom +</button>
-      <button class="btn btn-secondary btn-sm" id="fitWidthBtn" type="button">Fit width</button>
-      <button class="btn btn-secondary btn-sm" id="fitHeightBtn" type="button">Fit page</button>
       <button class="btn btn-secondary btn-sm" id="tocBtn" type="button">Contents</button>
-      <button class="btn btn-secondary btn-sm" id="searchBtn" type="button">Search</button>
-      <button class="btn btn-secondary btn-sm" id="notesBtn" type="button">Bookmarks <span id="bookmarkCount">0</span></button>
-      <button class="btn btn-secondary btn-sm" id="themeBtn" type="button" aria-label="Cycle reading theme">Theme</button>
       <button class="btn btn-primary btn-sm" id="bookmarkBtn" type="button">Bookmark this page</button>
+      <button class="btn btn-secondary btn-sm" id="settingsBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="settingsPopover">Aa Settings</button>
       <button class="btn btn-secondary btn-sm" id="fullscreenBtn" type="button">Fullscreen</button>
-      <button class="btn btn-secondary btn-sm" type="button" data-share="book">Share</button>
     </div>
-    <div class="toolbar-row toolbar settings-row">
-      <span class="preset-row" role="group" aria-label="Reading comfort preset">
-        <span class="preset-label">Comfort</span>
-        <button class="btn btn-secondary btn-sm" type="button" data-preset="comfortable">Comfortable</button>
-        <button class="btn btn-secondary btn-sm" type="button" data-preset="compact">Compact</button>
-        <button class="btn btn-secondary btn-sm" type="button" data-preset="relaxed">Relaxed</button>
-      </span>
-      <label>Font <button class="btn btn-secondary btn-icon" id="fontMinus" type="button" aria-label="Smaller font">A−</button> <span id="fontSizeVal">18px</span> <button class="btn btn-secondary btn-icon" id="fontPlus" type="button" aria-label="Larger font">A+</button></label>
-      <label>Theme <select id="themeSelect" aria-label="Reading theme"><option value="light">Light</option><option value="paper">Paper</option><option value="sepia">Sepia</option><option value="dark">Night</option></select></label>
-      <label>Line <input type="range" id="lineHeightRange" min="1.3" max="2.2" step="0.1" value="1.7" aria-label="Line height"> <span id="lineHeightVal">1.7</span></label>
-      <label>Margins <input type="range" id="marginRange" min="8" max="64" step="4" value="24" aria-label="Margins"> <span id="marginVal">24px</span></label>
-      <label>Font <select id="fontSelect" aria-label="Font"><option value="serif">Serif</option><option value="sans">Sans</option></select></label>
-      <label>Go to page <input type="number" id="goPage" min="1" style="width:70px" aria-label="Go to page"> <button class="btn btn-secondary btn-sm" id="goBtn" type="button">Go</button></label>
-      <label class="sound-label"><input type="checkbox" id="soundToggle"> Page-turn sound</label>
+    <div class="settings-popover" id="settingsPopover" role="dialog" aria-label="Reading settings" hidden>
+      <section class="settings-group" aria-label="Reading comfort preset">
+        <h3>Comfort</h3>
+        <span class="preset-row" role="group" aria-label="Reading comfort preset">
+          <button class="btn btn-secondary btn-sm" type="button" data-preset="comfortable">Comfortable</button>
+          <button class="btn btn-secondary btn-sm" type="button" data-preset="compact">Compact</button>
+          <button class="btn btn-secondary btn-sm" type="button" data-preset="relaxed">Relaxed</button>
+        </span>
+      </section>
+      <section class="settings-group" aria-label="Theme">
+        <h3>Theme</h3>
+        <label>Theme <select id="themeSelect" aria-label="Reading theme"><option value="light">Light</option><option value="paper">Paper</option><option value="sepia">Sepia</option><option value="dark">Night</option></select></label>
+      </section>
+      <section class="settings-group" aria-label="Text">
+        <h3>Text</h3>
+        <label>Font size <button class="btn btn-secondary btn-icon" id="fontMinus" type="button" aria-label="Smaller font">A−</button> <span id="fontSizeVal">18px</span> <button class="btn btn-secondary btn-icon" id="fontPlus" type="button" aria-label="Larger font">A+</button></label>
+        <label>Font <select id="fontSelect" aria-label="Font"><option value="serif">Serif</option><option value="sans">Sans</option></select></label>
+        <label>Line height <input type="range" id="lineHeightRange" min="1.3" max="2.2" step="0.1" value="1.7" aria-label="Line height"> <span id="lineHeightVal">1.7</span></label>
+        <label>Margins <input type="range" id="marginRange" min="8" max="64" step="4" value="24" aria-label="Margins"> <span id="marginVal">24px</span></label>
+      </section>
+      <section class="settings-group" aria-label="Zoom and fit">
+        <h3>Zoom &amp; fit</h3>
+        <div class="btn-row">
+          <button class="btn btn-secondary btn-sm" id="zoomOut" type="button" aria-label="Zoom out">Zoom −</button>
+          <button class="btn btn-secondary btn-sm" id="zoomIn" type="button" aria-label="Zoom in">Zoom +</button>
+          <button class="btn btn-secondary btn-sm" id="fitWidthBtn" type="button">Fit width</button>
+          <button class="btn btn-secondary btn-sm" id="fitHeightBtn" type="button">Fit page</button>
+        </div>
+      </section>
+      <section class="settings-group" aria-label="Go to page">
+        <h3>Go to</h3>
+        <label>Go to page <input type="number" id="goPage" min="1" style="width:70px" aria-label="Go to page"> <button class="btn btn-secondary btn-sm" id="goBtn" type="button">Go</button></label>
+      </section>
+      <section class="settings-group" aria-label="Find, bookmarks and sound">
+        <h3>Find &amp; more</h3>
+        <div class="btn-row">
+          <button class="btn btn-secondary btn-sm" id="searchBtn" type="button">Search</button>
+          <button class="btn btn-secondary btn-sm" id="notesBtn" type="button">Bookmarks <span id="bookmarkCount">0</span></button>
+          <button class="btn btn-secondary btn-sm" type="button" data-share="book">Share</button>
+        </div>
+        <label class="sound-label"><input type="checkbox" id="soundToggle"> Page-turn sound</label>
+      </section>
     </div>
-    <div class="progress-wrap" id="progressWrap" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-bar" id="progressBar"></div></div>
-    <p class="progress-label muted" id="progressLabel">—</p>
-    <p class="session-label muted" id="sessionLabel" aria-live="off"></p>
   </div>
+  <div class="reader-bookline">
+    <a class="btn btn-secondary btn-sm" href="index.html">← Library</a>
+    <h2 id="bookTitle" class="reader-title">No book loaded yet — upload one from the home page to start reading.</h2>
+  </div>
+  <div class="progress-wrap" id="progressWrap" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-bar" id="progressBar"></div></div>
+  <p class="progress-label muted" id="progressLabel">—</p>
+  <p class="session-label muted" id="sessionLabel" aria-live="off"></p>
 
   <section class="reader-panel card" id="tocPanel" hidden aria-label="Table of contents">
     <h3>Contents</h3>
