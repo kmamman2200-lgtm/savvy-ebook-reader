@@ -73,8 +73,10 @@ function updateProgressUI() {
       pct = Math.round(book.locations.percentageFromCfi(loc.start.cfi) * 100);
     }
     var bar = $('progressBar'); if (bar) bar.style.width = pct + '%';
+    var wrap = $('progressWrap'); if (wrap) wrap.setAttribute('aria-valuenow', String(pct));
     var lbl = $('progressLabel');
     if (lbl) lbl.textContent = pct + '% • ' + (loc.start.displayedPage || '') + ' • Chapter ' + chapterIndex(loc.start.href);
+    var info = $('pageInfo'); if (info) info.textContent = pct + '% • Chapter ' + chapterIndex(loc.start.href);
   } catch (e) {}
 }
 function chapterIndex(href) {
@@ -233,7 +235,7 @@ var searchTimer = null;
 var idleTimer = null;
 function armAutoHide() {
   var bar = $('readerToolbar'); if (!bar) return;
-  function show() { bar.classList.remove('auto-hidden'); clearTimeout(idleTimer); idleTimer = setTimeout(function () { if (book) bar.classList.add('auto-hidden'); }, 4000); }
+  function show() { bar.classList.remove('auto-hidden'); clearTimeout(idleTimer); idleTimer = setTimeout(function () { if (book && !document.querySelector('.reader-panel:not([hidden])')) bar.classList.add('auto-hidden'); }, 4000); }
   ['mousemove', 'touchstart', 'keydown'].forEach(function (ev) { document.addEventListener(ev, show, { passive: true }); });
   show();
 }
