@@ -497,7 +497,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var list = S.loadList(currentBookId, 'bookmarks');
     if (list.some(function (b) { return b.cfi === cfi; })) { status('This place is already bookmarked.'); return; }
     list.push({ cfi: cfi, label: 'Chapter ' + chapterIndex(loc.start.href) + ' — ' + (loc.start.displayedPage || ''), at: Date.now() });
-    S.saveList(currentBookId, 'bookmarks', list); renderSideLists(); status('Bookmarked. You will resume here next time.');
+    S.saveList(currentBookId, 'bookmarks', list); renderSideLists(); status('Bookmarked. You will resume here next time.'); S.toast('Bookmarked. You will resume here next time.', 'success');
   };
   var cs = $('chapterSelect'); if (cs) cs.addEventListener('change', function () { var t = tocItems[+cs.value]; if (t && t.href) rendition.display(t.href); });
   var hlBtn = $('highlightBtn'); if (hlBtn) hlBtn.onclick = function () {
@@ -508,20 +508,20 @@ document.addEventListener('DOMContentLoaded', function () {
     list.push({ cfi: sel.cfi, text: sel.text.slice(0, 300), color: color, at: Date.now() });
     S.saveList(currentBookId, 'highlights', list);
     try { rendition.annotations.highlight(sel.cfi, {}, function () {}, 'hl', { fill: color, 'fill-opacity': '0.4' }); } catch (e) {}
-    renderSideLists(); status('Highlighted and saved.');
+    renderSideLists(); status('Highlighted and saved.'); S.toast('Highlighted and saved.', 'success');
   };
   var noteBtn = $('addNoteBtn'); if (noteBtn) noteBtn.onclick = function () {
     var inp = $('noteInput'); var text = inp.value.trim(); if (!text || !rendition) return;
     var loc = rendition.currentLocation(); var cfi = loc && loc.start ? loc.start.cfi : null;
     var list = S.loadList(currentBookId, 'notes');
     list.push({ cfi: cfi, label: 'Chapter ' + chapterIndex(loc && loc.start ? loc.start.href : ''), text: text, at: Date.now() });
-    S.saveList(currentBookId, 'notes', list); inp.value = ''; renderSideLists();
+    S.saveList(currentBookId, 'notes', list); inp.value = ''; renderSideLists(); S.toast('Note saved.', 'success');
   };
   document.addEventListener('click', function (e) {
     var bm = e.target.closest('[data-bm]'); if (bm) { var b = S.loadList(currentBookId, 'bookmarks')[+bm.dataset.bm]; if (b && b.cfi) rendition.display(b.cfi); closePanels(); return; }
     var bmd = e.target.closest('[data-bm-del]'); if (bmd) { var l = S.loadList(currentBookId, 'bookmarks'); l.splice(+bmd.dataset.bmDel, 1); S.saveList(currentBookId, 'bookmarks', l); renderSideLists(); return; }
     var hl = e.target.closest('[data-hl]'); if (hl) { var h = S.loadList(currentBookId, 'highlights')[+hl.dataset.hl]; if (h && h.cfi) rendition.display(h.cfi); closePanels(); return; }
-    var hld = e.target.closest('[data-hl-del]'); if (hld) { var l2 = S.loadList(currentBookId, 'highlights'); l2.splice(+hld.dataset.hlDel, 1); S.saveList(currentBookId, 'highlights', l2); renderSideLists(); return; }
+    var hld = e.target.closest('[data-hl-del]'); if (hld) { var l2 = S.loadList(currentBookId, 'highlights'); var gone = l2[+hld.dataset.hlDel]; l2.splice(+hld.dataset.hlDel, 1); S.saveList(currentBookId, 'highlights', l2); if (gone && gone.cfi) { try { rendition.annotations.remove(gone.cfi, 'highlight'); } catch (e2) {} } renderSideLists(); return; }
     var nd = e.target.closest('[data-note-del]'); if (nd) { var l3 = S.loadList(currentBookId, 'notes'); l3.splice(+nd.dataset.noteDel, 1); S.saveList(currentBookId, 'notes', l3); renderSideLists(); return; }
   });
   var si = $('searchInput'); if (si) si.addEventListener('input', function () { clearTimeout(searchTimer); searchTimer = setTimeout(function () { doSearch(si.value); }, 350); });
