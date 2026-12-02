@@ -6,7 +6,8 @@
   var PREF_KEY = 'savvyReaderPrefs.v1';
   var DEFAULT_PREFS = {
     fontSize: 18, lineHeight: 1.7, margins: 24, paraSpacing: 12,
-    font: 'serif', theme: 'light', sound: false, mode: 'smart'
+    font: 'serif', theme: 'light', sound: false, mode: 'smart',
+    zoomPct: 100 // EPUB zoom (agent A, 2026-12-02): percent, 50–200, step 10
   };
   // Immersion — comfort presets: one tap sets font size, line height,
   // margins and paragraph spacing together (all inside the slider ranges).
@@ -29,6 +30,7 @@
       merged.lineHeight = clampNum(merged.lineHeight, 1.3, 2.2, DEFAULT_PREFS.lineHeight);
       merged.margins = clampNum(merged.margins, 8, 64, DEFAULT_PREFS.margins);
       merged.paraSpacing = clampNum(merged.paraSpacing, 4, 24, DEFAULT_PREFS.paraSpacing);
+      merged.zoomPct = clampNum(merged.zoomPct, 50, 200, DEFAULT_PREFS.zoomPct);
       if (['light', 'paper', 'sepia', 'dark'].indexOf(merged.theme) < 0) merged.theme = 'light';
       if (['serif', 'sans'].indexOf(merged.font) < 0) merged.font = 'serif';
       if (['smart', 'original', 'flipbook'].indexOf(merged.mode) < 0) merged.mode = 'smart';
@@ -208,6 +210,83 @@
     if (tiles) tiles.innerHTML = Array(12).fill('<span>' + t.replace(/</g, '&lt;') + '</span>').join('');
     var ov = document.getElementById('epubWatermark');
     if (ov) ov.textContent = t;
+    // Every other footer mark on the page (PDF Smart Reading's per-page
+    // mark, the PDF Flipbook mark) carries the same text, so the
+    // "watermarked on every page" promise holds in every mode.
+    // textContent (not innerHTML) — a name is never parsed as HTML.
+    try {
+      document.querySelectorAll('.js-watermark-text').forEach(function (s) { s.textContent = t; });
+    } catch (e) {}
+  }
+  // ---- Upload staleness (audit fix 6): content hash ---------------------
+  // Dedup by name+size alone returns the OLD bytes when a file is
+  // re-uploaded after being edited. A content hash tells the two apart:
+  // same hash = the same file, re-use the id; different hash = new
+  // content, replace the stored bytes under the same id. SHA-256 when
+  // available; a sampled FNV-1a fallback where crypto.subtle is not
+  // (plain http / old browsers) — still far stronger than name+size.
+  function contentHash(data) {
+    try {
+      var bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : data;
+      if (typeof crypto !== 'undefined' && crypto.subtle && crypto.subtle.digest) {
+        return crypto.subtle.digest('SHA-256', bytes).then(function (d) {
+          var h = '', v = new Uint8Array(d);
+          for (var i = 0; i < v.length; i++) h += ('0' + v[i].toString(16)).slice(-2);
+          return 'sha256-' + h;
+        });
+      }
+    } catch (e) {}
+    return Promise.resolve(fallbackHash(data));
+  }
+  function fallbackHash(data) {
+    try {
+      var bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data);
+      var h = 0x811c9dc5, step = Math.max(1, Math.floor(bytes.length / 4096));
+      for (var i = 0; i < bytes.length; i += step) {
+        h ^= bytes[i]; h = Math.imul(h, 0x01000193) >>> 0;
+      }
+      return 'fnv1a-' + bytes.length + '-' + h.toString(16);
+    } catch (e) { return null; }
+  }
+  // ---- Reading-area language (audit fix 8) ------------------------------
+  // The reading area's lang must come from the book, never a hardcoded
+  // 'bn': an English book read with Bangla pronunciation rules is a
+  // screen-reader failure. detectBookLang counts real letters in a
+  // text sample — Bengali (U+0980–U+09FF) vs Latin. Mixed books take
+  // the majority script; too little text to tell returns null, and the
+  // caller then leaves lang unset (inherits the page's lang="en")
+  // rather than guessing. normalizeLangCode does the same job for an
+  // EPUB's dc:language metadata value ('en', 'eng', 'bn', 'ben', …).
+  function detectBookLang(text) {
+    try {
+      var s = String(text || '');
+      if (!s) return null;
+      var bn = 0, lat = 0;
+      for (var i = 0; i < s.length; i++) {
+        var c = s.charCodeAt(i);
+        if (c >= 0x0980 && c <= 0x09FF) bn++;
+        else if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) lat++;
+      }
+      if (bn + lat < 40) return null; // too little text to tell
+      if (bn > lat) return 'bn';
+      if (lat > bn) return 'en';
+      return null;
+    } catch (e) { return null; }
+  }
+  function normalizeLangCode(code) {
+    try {
+      var c = String(code || '').trim().toLowerCase().split(/[-_]/)[0];
+      if (!c) return null;
+      if (c === 'bn' || c === 'ben' || c === 'bangla' || c === 'bengali') return 'bn';
+      if (c === 'en' || c === 'eng' || c === 'english') return 'en';
+      if (/^[a-z]{2,3}$/.test(c)) return c.slice(0, 2);
+      return null;
+    } catch (e) { return null; }
+  }
+  function applyBookLang(el, lang) {
+    if (!el) return;
+    if (lang) el.setAttribute('lang', lang);
+    else el.removeAttribute('lang'); // unknown: inherit the page lang, never guess
   }
   function openDB() {
     return new Promise(function (res, rej) {
@@ -222,24 +301,40 @@
   // 'local-<filename>' id and never saved the file at all, so progress and
   // highlights split or vanished depending on where the book was opened.
   // saveBookFile stores the file under 'book-<Date.now()>' and re-uses the
-  // saved id when the same file (same name + size) is uploaded again.
+  // saved id when the same file is uploaded again. AUDIT FIX 6: "the same
+  // file" means the same CONTENT, not just the same name+size — a
+  // re-upload with different bytes (same name+size, edited content)
+  // replaces the stored bytes under the same id (version bumped, savedAt
+  // refreshed) so the reader opens the NEW file; only a byte-identical
+  // re-upload re-uses the stored record untouched. Records saved before
+  // hashes existed have no hash, so their first re-upload always replaces
+  // (self-healing) and every later one is hash-checked.
   function saveBookFile(name, format, data, size) {
-    return openDB().then(function (db) {
-      return new Promise(function (res, rej) {
-        var getAll = db.transaction('books', 'readonly').objectStore('books').getAll();
-        getAll.onsuccess = function () {
-          var list = getAll.result || [], found = null;
-          for (var i = 0; i < list.length; i++) {
-            if (list[i].name === name && list[i].size === size) { found = list[i]; break; }
-          }
-          if (found) { res(found.id); return; }
-          var id = 'book-' + Date.now();
-          var tx = db.transaction('books', 'readwrite');
-          tx.objectStore('books').put({ id: id, name: name, format: format, size: size, data: data, savedAt: new Date().toISOString() });
-          tx.oncomplete = function () { res(id); };
-          tx.onerror = function () { rej(tx.error); };
-        };
-        getAll.onerror = function () { rej(getAll.error); };
+    return contentHash(data).then(function (hash) {
+      return openDB().then(function (db) {
+        return new Promise(function (res, rej) {
+          var getAll = db.transaction('books', 'readonly').objectStore('books').getAll();
+          getAll.onsuccess = function () {
+            var list = getAll.result || [], found = null;
+            for (var i = 0; i < list.length; i++) {
+              if (list[i].name === name && list[i].size === size) { found = list[i]; break; }
+            }
+            if (found && hash && found.hash === hash) { res(found.id); return; }
+            var tx = db.transaction('books', 'readwrite');
+            if (found) {
+              // Same name+size, different content: replace the bytes.
+              var updated = Object.assign({}, found, { format: format, data: data, hash: hash, version: (found.version || 1) + 1, savedAt: new Date().toISOString() });
+              tx.objectStore('books').put(updated);
+              tx.oncomplete = function () { res(found.id); };
+            } else {
+              var id = 'book-' + Date.now();
+              tx.objectStore('books').put({ id: id, name: name, format: format, size: size, data: data, hash: hash, version: 1, savedAt: new Date().toISOString() });
+              tx.oncomplete = function () { res(id); };
+            }
+            tx.onerror = function () { rej(tx.error); };
+          };
+          getAll.onerror = function () { rej(getAll.error); };
+        });
       });
     });
   }
@@ -463,6 +558,9 @@
     loadList: loadList, saveList: saveList, saveProgress: saveProgress,
     loadProgress: loadProgress, legacyPage: legacyPage,
     watermarkText: watermarkText, fillWatermark: fillWatermark,
+    contentHash: contentHash,
+    detectBookLang: detectBookLang, normalizeLangCode: normalizeLangCode,
+    applyBookLang: applyBookLang,
     loadSavedBook: loadSavedBook, escapeHtml: escapeHtml,
     saveBookFile: saveBookFile, adoptLegacyState: adoptLegacyState,
     reducedMotion: reducedMotion, playTurnSound: playTurnSound,
