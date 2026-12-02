@@ -20,13 +20,15 @@ var flipBusy = false;
 // FIX AGENT H (2026-12-02): same mid-turn swallow as the PDF reader —
 // an ArrowLeft pressed while a turn was animating (up to ~2.5s here:
 // CFI wait + leaf animation) was dropped by the flipBusy guard, so
-// one ArrowLeft after ArrowRight stayed on the same spread. Queue the
-// latest direction; it runs when the turn finishes.
+// one ArrowLeft after ArrowRight stayed on the same spread. Queue a
+// signed COUNT of pending steps (+1 per next, −1 per prev): each press
+// while busy adds its direction, and runPendingFlip extracts one step
+// at a time, so rapid ArrowRight ×3 turns three spreads, not one.
 var pendingFlipDir = 0;
 function runPendingFlip() {
   if (!pendingFlipDir) return;
-  var d = pendingFlipDir; pendingFlipDir = 0;
-  flipStep(d);
+  var d = pendingFlipDir > 0 ? 1 : -1; pendingFlipDir -= d;
+  if (!flipStep(d)) pendingFlipDir = 0; // no turn started — drop the rest
 }
 var scrubbing = false; // page scrubber is being dragged — updateProgressUI must not fight it
 var gestureTurnAt = 0; // echo guard: the click after a gesture turn is ignored
@@ -815,20 +817,20 @@ function waitForCfiChange(beforeCfi, timeoutMs) {
 }
 
 function flipStep(dir) {
-  if (!rendition) return;
-  if (flipBusy) { pendingFlipDir = dir; return; } // FIX AGENT H: queue, never drop (see pendingFlipDir above)
+  if (!rendition) return false;
+  if (flipBusy) { pendingFlipDir += dir; return true; } // FIX AGENT H: queue a step, never drop (see pendingFlipDir above)
   var go = function () { if (dir > 0) rendition.next(); else rendition.prev(); if (prefs.sound) S.playTurnSound(); };
-  if (S.reducedMotion() || mode !== 'flipbook') { go(); return; }
+  if (S.reducedMotion() || mode !== 'flipbook') { go(); return true; }
   // Boundary: never animate (or navigate) past the ends of the book.
   try {
     var loc0 = rendition.currentLocation();
     if (loc0) {
-      if (dir > 0 && loc0.atEnd) { status('You are at the end of the book.'); return; }
-      if (dir < 0 && loc0.atStart) { status('You are at the beginning of the book.'); return; }
+      if (dir > 0 && loc0.atEnd) { status('You are at the end of the book.'); return false; }
+      if (dir < 0 && loc0.atStart) { status('You are at the beginning of the book.'); return false; }
     }
   } catch (e) {}
   var leaf = $('flipLeaf'), stage = $('flipStage');
-  if (!leaf || !stage) { go(); return; }
+  if (!leaf || !stage) { go(); return true; }
   flipBusy = true;
   var clearCover = function () { stage.style.backgroundImage = ''; stage.style.backgroundColor = ''; };
   (async function () {
@@ -904,6 +906,7 @@ function flipStep(dir) {
       runPendingFlip();
     }
   })();
+  return true; // a turn was started (the async leaf animation drains the queue itself)
 }
 
 // ---- Premium Page Movement: one shared "turn one page" step -----------
@@ -1015,7 +1018,7 @@ function attachEpubGestures(contents) {
       }
       return;
     }
-    if (Math.abs(dx) > 12 || Math.abs(dy) > 12) return; // a scroll, not a tap
+    if (Math.abs(dx) > 12 || Math.abs(dy) > 12) { gestureTurnAt = Date.now(); return; } // a scroll/drag, not a tap — and the click after it must not turn either
     if (Date.now() - startT > 600) return; // long press — selecting, not turning
     if (hadSelection) return; // extending a selection, not turning
     if (e.target && e.target.closest && e.target.closest('a[href]')) return; // links work
@@ -1071,7 +1074,10 @@ function attachEpubGestures(contents) {
   // reader (and as the parent handler below), focus-safe.
   doc.addEventListener('keydown', function (e) {
     if (!rendition) return;
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+    // Text inputs keep editing (search box, Go-to); the range scrubber
+    // does NOT swallow keys, so ArrowLeft/Right still turn pages with
+    // it focused.
+    if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || (e.target.tagName === 'INPUT' && e.target.type !== 'range'))) return;
     // FIX AGENT G: Ctrl/Cmd + +/−/0 is READER zoom, not browser zoom.
     if ((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0')) {
       e.preventDefault();
@@ -1081,6 +1087,12 @@ function attachEpubGestures(contents) {
     }
     if (e.key === 'ArrowRight') { e.preventDefault(); turnPage(1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); turnPage(-1); }
+    // Paginated flow has no vertical scroll inside a chapter, so
+    // ArrowDown/PageDown is the next screen and ArrowUp/PageUp the
+    // previous one; Space turns forward only from the chapter body.
+    else if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); turnPage(1); }
+    else if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); turnPage(-1); }
+    else if (e.key === ' ' && (e.target === doc.body || e.target === doc.documentElement)) { e.preventDefault(); turnPage(1); }
     else if (e.key === 'f' || e.key === 'F') setMode(mode === 'flipbook' ? 'original' : 'flipbook');
     else if (e.key === 'b' || e.key === 'B') { var b = $('bookmarkBtn'); if (b) b.click(); }
     else if (e.key === 'Escape') { closePanels(); if (S.isFullscreen()) S.exitFullscreenDoc().catch(function () {}); }
@@ -1335,10 +1347,11 @@ function armChevronIdle() {
 // natively (the browser consumes it); the keydown handler below is only
 // a fallback for embedded contexts that deliver the key.
 // Re-entry: the request itself lives in reader-shared.js
-// (requestFullscreenWithRetry) — it waits out the exit-settle window,
-// retries a transient failure once after 150ms, falls back to
-// document.documentElement if the shell is refused, and reports the
-// browser's real error (name + message) instead of "tap again".
+// (requestFullscreenWithRetry) — synchronous design: a single attempt
+// with no 600ms exit-settle wait and no 150ms retry timer; a failure
+// reports the browser's real error (name + message) instead of
+// "tap again". The fallback below matches it: one request, then the
+// real error via fullscreenFailureText — never a silent retry loop.
 // The Fullscreen button keeps its id/class hooks untouched.
 function refitForFullscreen() {
   if (!rendition) return;
@@ -1373,21 +1386,21 @@ function toggleFullscreen() {
     });
     return;
   }
-  var tried = false;
-  function attempt() {
-    S.requestFullscreenEl(shell).catch(function (err) {
-      var kind = S.fullscreenFailureKind(err);
-      if (kind === 'transient' && !tried) { tried = true; attempt(); return; }
-      var text = S.fullscreenFailureText(kind, err);
-      status(text.status);
-      S.toast(text.toast);
-    });
-  }
-  attempt();
+  // Fallback (no requestFullscreenWithRetry in reader-shared.js):
+  // a single attempt — a transient failure is reported, not retried.
+  S.requestFullscreenEl(shell).catch(function (err) {
+    var kind = S.fullscreenFailureKind(err);
+    var text = S.fullscreenFailureText(kind, err);
+    status(text.status);
+    S.toast(text.toast);
+  });
 }
 
 document.addEventListener('DOMContentLoaded', function () {
   S.fillWatermark(); applyPrefs();
+  // Warm up Kalpurush so the parent page's Bangla UI renders in the
+  // right font on first paint instead of falling back and swapping.
+  if (document.fonts && document.fonts.load) { document.fonts.load('16px "Kalpurush"').catch(function(){}); document.fonts.load('700 16px "Kalpurush"').catch(function(){}); }
   // Initial reading-mode class on the stage (Smart Reading's narrow
   // column / Flipbook's viewport frame) — setMode() refreshes it later.
   var stage0 = $('readerStage'); if (stage0) stage0.classList.add('mode-' + mode);
@@ -1687,6 +1700,12 @@ document.addEventListener('DOMContentLoaded', function () {
       if (mDragging) {
         mDragging = false;
         if (Math.abs(mdx) > 50) { gestureTurnAt = Date.now(); turnPage(mdx < 0 ? 1 : -1); }
+      } else {
+        // A vertical (or short) drag turns nothing — but the release
+        // click must not turn a spread either, so mark the gesture
+        // and let the click handler's echo guard swallow it.
+        var mdy = e.clientY - mStartY;
+        if (Math.abs(mdx) > 12 || Math.abs(mdy) > 12) gestureTurnAt = Date.now();
       }
     });
     flipStage.addEventListener('mouseleave', function () {
@@ -1728,7 +1747,10 @@ document.addEventListener('DOMContentLoaded', function () {
   if (S.attachWheelZoom) S.attachWheelZoom($('readerStage'), function (dir) { zoomBy(dir > 0 ? 10 : -10); });
   document.addEventListener('keydown', function (e) {
     if (!rendition) return;
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+    // Text inputs keep editing (search box, Go-to, chapter select);
+    // the range scrubber does NOT swallow keys, so ArrowLeft/Right
+    // still turn pages with it focused.
+    if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || (e.target.tagName === 'INPUT' && e.target.type !== 'range'))) return;
     // FIX AGENT G: Ctrl/Cmd + +/−/0 is READER zoom, not browser zoom.
     if ((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0')) {
       e.preventDefault();
@@ -1739,6 +1761,12 @@ document.addEventListener('DOMContentLoaded', function () {
     if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 's' || e.key === 'c')) { e.preventDefault(); return; }
     if (e.key === 'ArrowRight') { e.preventDefault(); turnPage(1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); turnPage(-1); }
+    // Paginated flow has no vertical scroll inside a chapter, so
+    // ArrowDown/PageDown is the next screen and ArrowUp/PageUp the
+    // previous one; Space turns forward only from the page body.
+    else if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); turnPage(1); }
+    else if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); turnPage(-1); }
+    else if (e.key === ' ' && (e.target === document.body || e.target === document.documentElement)) { e.preventDefault(); turnPage(1); }
     else if (e.key === 'f' || e.key === 'F') setMode(mode === 'flipbook' ? 'original' : 'flipbook');
     else if (e.key === 'b' || e.key === 'B') { var b = $('bookmarkBtn'); if (b) b.click(); }
     else if (e.key === 'Escape') { closePanels(); if (S.isFullscreen()) S.exitFullscreenDoc().catch(function () {}); }
