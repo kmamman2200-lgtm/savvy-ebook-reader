@@ -158,9 +158,12 @@ function updateProgressUI() {
     }
     var bar = $('progressBar'); if (bar) bar.style.width = pct + '%';
     var wrap = $('progressWrap'); if (wrap) wrap.setAttribute('aria-valuenow', String(pct));
-    // Quiet progress: a thin gold hairline + "Chapter 1 of 2".
+    // Quiet progress: a thin gold hairline + "1 of 3" (chapter position;
+    // the cover page, which is not a chapter, reads "Cover").
     var ci = chapterIndex(loc.start.href);
-    var quiet = ci === '—' ? pct + '%' : 'Chapter ' + ci;
+    var quiet = ci === '—'
+      ? (String(loc.start.href || '').indexOf('cover') >= 0 ? 'Cover' : pct + '%')
+      : ci;
     var lbl = $('progressLabel');
     if (lbl) lbl.textContent = quiet;
     var info = $('pageInfo'); if (info) info.textContent = quiet;
@@ -650,7 +653,6 @@ document.addEventListener('DOMContentLoaded', function () {
     status('Loading the free sample…');
     try {
       var res = await fetch('test-books/vocab-savvy-sample.epub');
-      if (!res.ok) res = await fetch('test-books/sample-test-2chapter.epub');
       if (!res.ok) throw new Error('Sample file could not be loaded (' + res.status + ').');
       var buf = await res.arrayBuffer();
       var id = 'local-vocab-savvy-sample.epub';
