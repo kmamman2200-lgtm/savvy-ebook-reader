@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" role="img" aria-label="Subtle leaf branch pattern">
+  <!-- SAVVY Publications — Nature Wallpaper leaf pattern.
+       Tileable 240x240. Delicate branch + leaves in sage, drawn at low
+       opacity so it reads as wallpaper, never as decoration behind text.
+       Use at background-size: 240px 240px. Do NOT raise opacity above
+       the values here; if more presence is needed, layer it over a
+       darker surface instead of darkening the strokes. -->
+  <defs>
+    <g id="leaf">
+      <path d="M0,0 C6,-4 12,-3 16,2 C11,7 4,6 0,0 Z" fill="#47685A" fill-opacity="0.16"/>
+    </g>
+    <g id="sprig">
+      <path d="M20,220 C60,180 90,150 130,110 C160,80 190,55 220,30" fill="none" stroke="#47685A" stroke-opacity="0.20" stroke-width="1.4" stroke-linecap="round"/>
+      <use href="#leaf" transform="translate(52,188) rotate(-38)"/>
+      <use href="#leaf" transform="translate(78,164) rotate(-18) scale(1.15)"/>
+      <use href="#leaf" transform="translate(104,140) rotate(-52) scale(0.9)"/>
+      <use href="#leaf" transform="translate(128,114) rotate(-28) scale(1.2)"/>
+      <use href="#leaf" transform="translate(158,88) rotate(-48)"/>
+      <use href="#leaf" transform="translate(186,62) rotate(-22) scale(1.1)"/>
+      <use href="#leaf" transform="translate(66,176) rotate(140) scale(0.85)"/>
+      <use href="#leaf" transform="translate(112,128) rotate(155)"/>
+      <use href="#leaf" transform="translate(168,76) rotate(135) scale(0.9)"/>
+    </g>
+  </defs>
+  <rect width="240" height="240" fill="none"/>
+  <use href="#sprig"/>
+  <use href="#sprig" transform="translate(120,120) scale(0.62) rotate(180) translate(-120,-120)" opacity="0.7"/>
+  <circle cx="36" cy="52" r="2.2" fill="#47685A" fill-opacity="0.12"/>
+  <circle cx="204" cy="196" r="2.2" fill="#47685A" fill-opacity="0.12"/>
+  <circle cx="196" cy="36" r="1.6" fill="#47685A" fill-opacity="0.10"/>
+</svg>
