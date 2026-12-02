@@ -15,21 +15,22 @@ var textCache = {};      // page number -> extracted text
 var thumbDone = {};
 var flipBusy = false, flipCanvases = {}; // page -> offscreen canvas snapshot
 var searchTimer = null;
-// Immersion — this session only, real counts: page resumed on, pages
-// turned since then, minutes actually spent reading (the clock only
-// advances while the tab is visible).
-var sessionStartPage = null, sessionTurned = 0, sessionVisibleMs = 0, lastSeenPage = null;
-setInterval(function () { if (!document.hidden && pdfDoc) sessionVisibleMs += 30000; }, 30000);
-function updateSessionUI() {
-  var el = $('sessionLabel'); if (!el || !pdfDoc || sessionStartPage === null) return;
-  var mins = Math.floor(sessionVisibleMs / 60000);
-  el.textContent = 'This session: started on page ' + sessionStartPage + ' • ' +
-    sessionTurned + (sessionTurned === 1 ? ' page' : ' pages') + ' turned • ' +
-    mins + (mins === 1 ? ' minute' : ' minutes') + ' reading';
-}
-function notePageSeen(n) {
-  if (lastSeenPage === null) { lastSeenPage = n; return; }
-  if (n !== lastSeenPage) { sessionTurned++; lastSeenPage = n; }
+
+// The sample files are one short original excerpt, "Vocab Savvy —
+// Sample Excerpt" — never present them under their test filenames.
+var SAMPLE_TITLES = {
+  'sample-test-3page.pdf': 'Vocab Savvy',
+  'vocab-savvy-sample.pdf': 'Vocab Savvy',
+  'sample-test-2chapter.epub': 'Vocab Savvy',
+  'vocab-savvy-sample.epub': 'Vocab Savvy'
+};
+function displayName(name) { return SAMPLE_TITLES[name] || name; }
+
+// Empty state: no toolbar, no progress, no reading views until a book
+// really opens. The main element starts with .no-book in the HTML.
+function setHasBook(on) {
+  var m = $('main'); if (m) m.classList.toggle('no-book', !on);
+  var shell = $('readerShell'); if (shell) shell.classList.toggle('has-book', !!on);
 }
 
 function $(id) { return document.getElementById(id); }
@@ -80,11 +81,20 @@ function updateProgressUI() {
   var pct = Math.round(pageNum / pdfDoc.numPages * 100);
   var bar = $('progressBar'); if (bar) bar.style.width = pct + '%';
   var wrap = $('progressWrap'); if (wrap) wrap.setAttribute('aria-valuenow', String(pct));
+  // Quiet progress: a thin gold hairline + "1 of 3". Nothing chatty.
   var lbl = $('progressLabel');
-  if (lbl) lbl.textContent = S.progressLabel ? S.progressLabel(pct, pageNum, pdfDoc.numPages) : pct + '% • Page ' + pageNum + ' of ' + pdfDoc.numPages;
-  var info = $('pageInfo'); if (info) info.textContent = 'Page ' + pageNum + ' of ' + pdfDoc.numPages;
-  notePageSeen(pageNum);
-  updateSessionUI();
+  if (lbl) lbl.textContent = pageNum + ' of ' + pdfDoc.numPages;
+  var info = $('pageInfo'); if (info) info.textContent = pageNum + ' of ' + pdfDoc.numPages;
+  updateBookmarkMark();
+}
+// One-tap bookmark, with a small gold ribbon in the page margin while
+// the current page is bookmarked. Called from updateProgressUI and
+// renderSideLists, so the mark is always true for the page on screen.
+function updateBookmarkMark() {
+  var mark = $('bookmarkMark'), btn = $('bookmarkBtn');
+  var has = !!pdfDoc && S.loadList(currentBookId, 'bookmarks').some(function (b) { return b.page === pageNum; });
+  if (mark) mark.hidden = !has;
+  if (btn) btn.setAttribute('aria-pressed', has ? 'true' : 'false');
 }
 function renderSideLists() {
   var bm = S.loadList(currentBookId, 'bookmarks');
@@ -103,22 +113,23 @@ function renderSideLists() {
     return '<li><strong>Page ' + n.page + ':</strong> ' + S.escapeHtml(n.text) + ' <button data-note-del="' + i + '" aria-label="Delete note">×</button></li>';
   }).join('') : '<li class="muted">No notes yet.</li>';
   var cnt = $('bookmarkCount'); if (cnt) cnt.textContent = bm.length;
+  updateBookmarkMark();
 }
 
 // ---- PDF loading ----------------------------------------------------------
 async function loadPdf(data, name, id) {
-  currentBookName = name; currentBookId = id; setTitle(name);
+  currentBookName = displayName(name); currentBookId = id; setTitle(displayName(name));
   S.adoptLegacyState(id, name); // C1: carry over state saved under 'local-<filename>'
-  status('Opening ' + name + '…');
+  status('Opening ' + displayName(name) + '…');
   pdfDoc = await pdfjsLib.getDocument({ data: data }).promise;
   var saved = S.loadProgress(id);
   pageNum = saved && saved.page ? Math.min(saved.page, pdfDoc.numPages) : Math.min(S.legacyPage(id), pdfDoc.numPages);
-  sessionStartPage = pageNum; sessionTurned = 0; sessionVisibleMs = 0; lastSeenPage = pageNum;
   try { outline = await pdfDoc.getOutline() || []; } catch (e) { outline = []; }
   renderTOC(); renderSideLists(); buildThumbs();
+  setHasBook(true); // the book really opened: hide the empty state.
   setMode(saved && saved.mode ? saved.mode : mode, true);
   await goTo(pageNum, true);
-  status('Reading: ' + name + ' — your place is saved automatically.');
+  status('Reading: ' + displayName(name) + ' — your place is saved automatically.');
 }
 async function loadSavedBook(id) {
   var book = await S.loadSavedBook(id);
@@ -252,7 +263,9 @@ function refreshSmartHighlights() {
 }
 
 // ---- Mode 1: Smart Reading -------------------------------------------------
-var smartLoaded = {}; // page -> true (lazy-load pages as you scroll)
+// ONE page at a time — a page, not a stack. Turning the page replaces
+// it; nothing below the fold waits to be scrolled to.
+var smartLoaded = {}; // page -> true (the one page on screen)
 async function renderSmartPage(n) {
   var host = $('smartView'); if (!host) return;
   var div = document.createElement('article');
@@ -260,27 +273,16 @@ async function renderSmartPage(n) {
   div.innerHTML = '<p class="muted smart-loading">Loading page ' + n + '…</p>';
   host.appendChild(div);
   var text = await pageText(n);
-  div.innerHTML = smartHtmlFor(text) || '<p class="muted">Page ' + n + ' has no extractable text (it may be a scanned image). Switch to Original Page mode to see it.</p>';
+  div.innerHTML = smartHtmlFor(text) || '<p class="muted">Page ' + n + ' has no extractable text (it may be a scanned image). Switch to Original mode to see it.</p>';
   div.innerHTML += '<p class="smart-page-no">— Page ' + n + ' —</p>';
   applyHighlightsToPage(div, n); // C2: render stored highlights as <mark>
   smartLoaded[n] = true;
 }
 async function showSmart() {
   var host = $('smartView'); host.innerHTML = ''; smartLoaded = {};
-  var start = Math.max(1, pageNum - 1);
-  for (var n = start; n <= Math.min(pdfDoc.numPages, start + 2); n++) await renderSmartPage(n);
-  host.onscroll = function () {
-    var last = host.querySelector('.smart-page:last-child');
-    if (!last) return;
-    var next = parseInt(last.dataset.page, 10) + 1;
-    if (next <= pdfDoc.numPages && host.scrollTop + host.clientHeight > host.scrollHeight - 800 && !smartLoaded[next]) renderSmartPage(next);
-    // Save progress from the page nearest the top of the viewport.
-    var pages = host.querySelectorAll('.smart-page');
-    pages.forEach(function (p) { if (p.getBoundingClientRect().top < 200) pageNum = parseInt(p.dataset.page, 10); });
-    saveProgress();
-  };
-  var target = host.querySelector('[data-page="' + pageNum + '"]');
-  if (target) target.scrollIntoView();
+  await renderSmartPage(pageNum);
+  host.scrollTop = 0;
+  updateBookmarkMark();
 }
 
 // ---- Mode 2: Original Page -------------------------------------------------
@@ -405,15 +407,18 @@ async function showFlipbook() {
     var sp = spreadFor(pageNum, pdfDoc.numPages);
     left.style.display = '';
     if (sp.left) putCanvasInto(left, await pageSnapshot(sp.left));
-    else left.innerHTML = ''; // inside front cover: blank, as in a real book
+    // Page 1 alone on the right is a real cover page — so the blank
+    // left page carries the book title + the small SAVVY imprint,
+    // instead of pure white.
+    else left.innerHTML = '<div class="flip-cover-inside"><p class="flip-cover-title">' + S.escapeHtml(currentBookName) + '</p><p class="flip-cover-imprint">SAVVY</p></div>';
     if (sp.right) putCanvasInto(right, await pageSnapshot(sp.right));
     else right.innerHTML = ''; // after the last even page: blank, as in a real book
     var hint = $('flipHint');
-    if (hint) hint.textContent = 'Spread ' + (sp.left || '—') + '–' + (sp.right || '—') + ' of ' + pdfDoc.numPages;
+    if (hint) hint.textContent = sp.left ? (sp.left + '–' + (sp.right || sp.left) + ' of ' + pdfDoc.numPages) : ('1 of ' + pdfDoc.numPages);
   } else {
     left.style.display = 'none';
     putCanvasInto(right, await pageSnapshot(pageNum));
-    var hint2 = $('flipHint'); if (hint2) hint2.textContent = 'Page ' + pageNum + ' of ' + pdfDoc.numPages;
+    var hint2 = $('flipHint'); if (hint2) hint2.textContent = pageNum + ' of ' + pdfDoc.numPages;
   }
   updateProgressUI(); saveProgress();
 }
@@ -456,7 +461,7 @@ function flipTo(target, dir) {
       leaf.classList.remove('anim-forward', 'anim-back');
       flipBusy = false; doSwap();
     }, { once: true });
-    setTimeout(function () { if (flipBusy) { flipBusy = false; doSwap(); } }, 900); // safety
+    setTimeout(function () { if (flipBusy) { flipBusy = false; doSwap(); } }, 1300); // safety (matches the slow .95s turn + settle)
   })();
 }
 
@@ -523,7 +528,11 @@ function revealToolbar() {
   var bar = $('readerToolbar'); if (!bar) return;
   bar.classList.remove('auto-hidden');
   clearTimeout(idleTimer);
-  idleTimer = setTimeout(function () { if (pdfDoc && mode !== 'flipbook' && !document.querySelector('.reader-panel:not([hidden])')) bar.classList.add('auto-hidden'); }, 4000);
+  // The chrome fades away after a few seconds of reading, in every
+  // mode, and returns on the next tap, mouse move or key press (see
+  // armAutoHide). It is never unreachable: revealToolbar also runs on
+  // mode change and on entering fullscreen.
+  idleTimer = setTimeout(function () { if (pdfDoc && !document.querySelector('.reader-panel:not([hidden])')) bar.classList.add('auto-hidden'); }, 4000);
 }
 function ensureToolbarVisible() {
   var bar = $('readerToolbar'); if (!bar) return;
@@ -579,17 +588,64 @@ document.addEventListener('DOMContentLoaded', function () {
   if (bookId) loadSavedBook(bookId).catch(function () { status('That saved book was not found in this browser. Please upload the PDF again on the home page.'); });
   else status('No book loaded yet. Upload a PDF on the home page, or choose a file below — it stays in your browser.');
 
-  $('pdfFile2').addEventListener('change', async function (e) {
-    var f = e.target.files[0]; if (!f) return;
+  // One open path for every picked or dropped file: a PDF opens here, an
+  // EPUB is saved the same way and handed to the EPUB reader.
+  async function openPickedFile(f) {
+    if (!f) return;
     var buf = await f.arrayBuffer(); S.fillWatermark();
+    var isEpub = /\.epub$/i.test(f.name) || f.type === 'application/epub+zip';
     // C1: save under the same canonical 'book-…' id as a home upload, so
     // progress/highlights are shared — and put the id in the URL so a
     // reload reopens the same saved book.
     var id = 'local-' + f.name;
-    try { id = await S.saveBookFile(f.name, 'pdf', buf, f.size); } catch (err) {}
+    try { id = await S.saveBookFile(f.name, isEpub ? 'epub' : 'pdf', buf, f.size); } catch (err) {}
+    if (isEpub) { location.href = 'epub.html?book=' + encodeURIComponent(id); return; }
     try { history.replaceState(null, '', 'reader.html?book=' + encodeURIComponent(id)); } catch (err) {}
+    if (window.SavvyBookOpen) window.SavvyBookOpen('PDF');
     await loadPdf(buf, f.name, id);
+  }
+  $('pdfFile2').addEventListener('change', function (e) {
+    var f = e.target.files[0]; if (f) openPickedFile(f);
   });
+  // Empty state — Moment 1: "Open the free sample" and the page BECOMES
+  // the book. The cover-opens moment plays, then the first real sentence
+  // is on screen with nothing above it but the hairline and the back arrow.
+  var emptySampleBtn = $('emptySampleBtn');
+  if (emptySampleBtn) emptySampleBtn.addEventListener('click', async function () {
+    emptySampleBtn.disabled = true;
+    status('Opening the free sample…');
+    try {
+      var res = await fetch('test-books/vocab-savvy-sample.pdf');
+      if (!res.ok) res = await fetch('test-books/sample-test-3page.pdf');
+      if (!res.ok) throw new Error('Sample file could not be loaded (' + res.status + ').');
+      var buf = await res.arrayBuffer();
+      var id = 'local-vocab-savvy-sample.pdf';
+      try { id = await S.saveBookFile('vocab-savvy-sample.pdf', 'pdf', buf, buf.byteLength); } catch (err) {}
+      try { history.replaceState(null, '', 'reader.html?book=' + encodeURIComponent(id)); } catch (err) {}
+      if (window.SavvyBookOpen) window.SavvyBookOpen('PDF');
+      await loadPdf(buf, 'vocab-savvy-sample.pdf', id);
+    } catch (e) {
+      var es = $('emptyStatus'); if (es) es.textContent = 'Could not load the sample — you can still drop your own PDF or EPUB here.';
+      status('Could not load the sample: ' + (e && e.message || e) + ' — you can still drop your own PDF or EPUB here.');
+      emptySampleBtn.disabled = false;
+    }
+  });
+  var emptyChooseBtn = $('emptyChooseBtn');
+  if (emptyChooseBtn) emptyChooseBtn.addEventListener('click', function () { var f = $('pdfFile2'); if (f) f.click(); });
+  // Drop your own book on the empty card.
+  var dropZone = $('pdfEmpty');
+  if (dropZone) {
+    ['dragover', 'dragenter'].forEach(function (ev) {
+      dropZone.addEventListener(ev, function (e) { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+      dropZone.addEventListener(ev, function (e) { e.preventDefault(); dropZone.classList.remove('drag-over'); });
+    });
+    dropZone.addEventListener('drop', function (e) {
+      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) openPickedFile(f);
+    });
+  }
   // Mode selector
   document.querySelectorAll('[data-mode-btn]').forEach(function (b) {
     b.addEventListener('click', function () { setMode(b.dataset.modeBtn); });
@@ -637,7 +693,14 @@ document.addEventListener('DOMContentLoaded', function () {
   var bmBtn = $('bookmarkBtn'); if (bmBtn) bmBtn.onclick = function () {
     if (!pdfDoc) return;
     var list = S.loadList(currentBookId, 'bookmarks');
-    if (list.some(function (b) { return b.page === pageNum; })) { status('Page ' + pageNum + ' is already bookmarked.'); return; }
+    var at = -1;
+    list.forEach(function (b, i) { if (b.page === pageNum) at = i; });
+    if (at >= 0) {
+      // One tap again removes it — the margin mark disappears with it.
+      list.splice(at, 1); S.saveList(currentBookId, 'bookmarks', list);
+      renderSideLists(); status('Bookmark removed from page ' + pageNum + '.');
+      return;
+    }
     list.push({ page: pageNum, label: '', at: Date.now() }); S.saveList(currentBookId, 'bookmarks', list);
     renderSideLists(); status('Bookmarked page ' + pageNum + '. You will resume here next time.'); S.toast('Bookmarked page ' + pageNum + '.', 'success');
   };
