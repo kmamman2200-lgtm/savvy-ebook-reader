@@ -4,7 +4,7 @@
 // captures the screen outside the browser, and no web page can stop that.
 // What this file does is DETER casual screenshots: it blanks/blurs the page
 // the moment focus is lost, a screenshot key is pressed, or printing starts,
-// and it stamps a strong per-reader watermark on every page so a leaked
+// and it adds a small per-reader footer mark below each page so a leaked
 // screenshot can be traced back to the reader's account. True blocking needs
 // a native app (Android FLAG_SECURE / iOS screenshot detection).
 (function () {
@@ -18,7 +18,7 @@
     guard.innerHTML = '<div class="guard-box">'
       + '<div class="guard-title">⛔ Screenshot blocked</div>'
       + '<p>Screenshots are disabled in this reader. The page is hidden while this warning is shown.</p>'
-      + '<p class="guard-small">Every page carries a watermark with your account name, so a shared screenshot can be traced.</p>'
+      + '<p class="guard-small">A small footer mark shows your account name, so a shared screenshot can be traced.</p>'
       + '</div>';
     document.body.appendChild(guard);
   }
