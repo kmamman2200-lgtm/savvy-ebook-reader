@@ -26,14 +26,19 @@ var flipBusy = false, flipCanvases = {}; // page -> offscreen canvas snapshot
 // FIX AGENT H (2026-12-02): a turn pressed mid-turn was silently
 // dropped by the flipBusy guard — ArrowLeft right after ArrowRight
 // stayed on the same spread (4–5) instead of stepping back to 2–3.
-// The latest direction is queued instead and runs when the turn
-// finishes, recomputed from the new page, so the first ArrowLeft
-// after ArrowRight always steps back one spread.
+// Turns pressed mid-turn are QUEUED as a signed COUNT, not just the
+// latest direction: +1 per forward press, −1 per back press, so
+// rapid ArrowRight ×3 queues three forward steps and ArrowLeft
+// after ArrowRight nets out instead of being lost. runPendingFlip
+// extracts one step at a time, recomputed from the new page, so the
+// first ArrowLeft after ArrowRight always steps back one spread.
 var pendingFlipDir = 0;
 function runPendingFlip() {
   if (!pendingFlipDir) return;
-  var d = pendingFlipDir; pendingFlipDir = 0;
-  if (mode === 'flipbook' && pdfDoc) flipTo(flipTarget(d), d);
+  var d = pendingFlipDir > 0 ? 1 : -1; pendingFlipDir -= d;
+  if (mode === 'flipbook' && pdfDoc) {
+    if (!flipTo(flipTarget(d), d)) pendingFlipDir = 0; // no turn started (e.g. at the end of the book) — drop the rest of the queue
+  } else pendingFlipDir = 0;
 }
 var searchTimer = null;
 var scrubbing = false; // page scrubber is being dragged — updateProgressUI must not fight it
@@ -290,22 +295,34 @@ async function pageText(n) {
   var page = await pdfDoc.getPage(n);
   var tc = await page.getTextContent();
   // Group items into lines by y, then paragraphs by larger gaps.
-  var lines = {};
-  tc.items.forEach(function (it) {
-    var y = Math.round(it.transform[5]);
-    (lines[y] = lines[y] || []).push(it);
+  // Cluster, don't bucket by exact rounded y: glyphs on one visual
+  // line can sit 1px apart in y, and an exact-y bucket would split
+  // them into two "lines" joined with a space — a space inside a
+  // word breaks Bengali conjunct shaping. Items within 3px of the
+  // line's anchor y belong to the same line.
+  var sorted = tc.items.slice().sort(function (a, b) { return b.transform[5] - a.transform[5]; });
+  var lines = []; // { y: anchor y, items: [] }, top line first
+  sorted.forEach(function (it) {
+    var y = it.transform[5];
+    var line = lines.length ? lines[lines.length - 1] : null;
+    if (!line || Math.abs(y - line.y) > 3) { line = { y: y, items: [] }; lines.push(line); }
+    line.items.push(it);
   });
-  var ys = Object.keys(lines).map(Number).sort(function (a, b) { return b - a; });
   var out = [], prevY = null;
-  ys.forEach(function (y) {
-    var line = lines[y].sort(function (a, b) { return a.transform[4] - b.transform[4]; })
+  lines.forEach(function (entry) {
+    var line = entry.items.sort(function (a, b) { return a.transform[4] - b.transform[4]; })
       .map(function (it) { return it.str; }).join('').trim();
     if (!line) return;
-    if (prevY !== null && (prevY - y) > 18) out.push('\n\n');
+    if (prevY !== null && (prevY - entry.y) > 18) out.push('\n\n');
     else if (out.length) out.push('\n');
-    out.push(line); prevY = y;
+    out.push(line); prevY = entry.y;
   });
   var text = out.join('').replace(/\n{3,}/g, '\n\n').trim();
+  // pdf.js emits U+200C after virama in some Bengali extractions,
+  // which prevents conjunct formation (split glyphs); the Original
+  // canvas (ground truth) shows the conjunct formed, so the ZWNJ is
+  // an extraction artifact — strip it when a Bengali letter follows.
+  text = text.replace(/\u09CD\u200C(?=[\u0985-\u09FE])/g, '\u09CD');
   textCache[n] = text;
   return text;
 }
@@ -409,6 +426,27 @@ async function renderSmartPage(n) {
   // fillWatermark() refreshes it (via .js-watermark-text) if the name
   // changes mid-session. Same faint footer mark as Original mode.
   div.innerHTML += '<p class="page-mark smart-mark" aria-hidden="true"><span class="js-watermark-text">' + S.escapeHtml(S.watermarkText()) + '</span></p>';
+  // Broken-extraction note (2026-12-03): some PDFs have a broken
+  // ToUnicode map, so Bengali vowel signs extract as stray Latin
+  // symbols (², {, ~, `, |) next to Bengali letters — no font can
+  // fix that, and guessing a remap would corrupt the text. When at
+  // least two such adjacencies appear, say so honestly on the page
+  // and offer the Original (printed) page instead. Silent on clean
+  // extractions. Inserted AFTER the innerHTML writes above, so the
+  // button's listener survives (innerHTML += would destroy it).
+  var brokenCount = (text.match(/[\u00B2\u00B3{}\u007E\u0060\u007C][\u0980-\u09FF]|[\u0980-\u09FF][\u00B2\u00B3{}\u007E\u0060\u007C]/g) || []).length;
+  if (brokenCount >= 2) {
+    var brokenNote = document.createElement('p');
+    brokenNote.className = 'muted';
+    brokenNote.style.cssText = 'font-size:0.9em; margin:0 0 12px;';
+    brokenNote.textContent = 'এই পাতার বাংলা লেখা ফাইল থেকে ঠিকমতো পড়া যায়নি — কিছু অক্ষর ভেঙে দেখাচ্ছে। ছাপা পাতাটা ঠিক আছে। ';
+    var origBtn = document.createElement('button');
+    origBtn.type = 'button';
+    origBtn.textContent = 'Original mode-এ দেখুন';
+    origBtn.addEventListener('click', function () { setMode('original'); });
+    brokenNote.appendChild(origBtn);
+    div.insertBefore(brokenNote, div.firstChild);
+  }
   applyHighlightsToPage(div, n); // C2: render stored highlights as <mark>
   smartLoaded[n] = true;
 }
@@ -461,7 +499,7 @@ async function renderOriginal(n) {
   // crisp re-render; the wrap scrolls while zoomed, so zoomed text
   // can always be panned into view (see .page-wrap.zoomed).
   canvas.style.transform = ''; canvas.style.transformOrigin = '';
-  if (wrap) { wrap.classList.toggle('zoomed', zoomFactor > 1.05); wrap.dataset.zoomPan = zoomFactor > 1.05 ? '1' : ''; }
+  if (wrap) { wrap.classList.toggle('zoomed', zoomFactor > 1.05); wrap.dataset.zoomPan = zoomFactor > 1.05 ? '1' : ''; wrap.style.maxHeight = (zoomFactor > 1.05) ? (availH + 'px') : ''; }
   var vp = page.getViewport({ scale: scale });
   canvas.height = vp.height; canvas.width = vp.width;
   // Subtle page-turn fade (opacity only, 180ms in CSS) — skipped under
@@ -598,13 +636,14 @@ async function showFlipbook() {
   updateProgressUI(); saveProgress();
 }
 function flipTo(target, dir) {
-  if (!pdfDoc) return;
-  if (flipBusy) { pendingFlipDir = dir; return; } // FIX AGENT H: queue, never drop (see pendingFlipDir above)
+  if (!pdfDoc) return false;
+  if (flipBusy) { pendingFlipDir += dir; return false; } // FIX AGENT H: queue as a signed count, never drop (see pendingFlipDir above)
   target = Math.max(1, Math.min(pdfDoc.numPages, target));
-  if (target === pageNum && mode === 'flipbook') return;
+  if (target === pageNum && mode === 'flipbook') return false;
+  var flipStartPage = pageNum; // stale-swap guard: a scrubber/search/bookmark jump mid-turn must not be yanked back by this turn's swap
   var leaf = $('flipLeaf');
   var doSwap = async function () {
-    pageNum = target;
+    if (pageNum === flipStartPage) pageNum = target;
     await showFlipbook();
     if (prefs.sound) S.playTurnSound();
   };
@@ -614,7 +653,7 @@ function flipTo(target, dir) {
     flipBusy = false;
     doSwap().then(runPendingFlip, runPendingFlip);
   };
-  if (S.reducedMotion() || !leaf) { doSwap(); return; }
+  if (S.reducedMotion() || !leaf) { doSwap().then(runPendingFlip, runPendingFlip); return true; }
   flipBusy = true;
   var front = $('flipLeafFront'), back = $('flipLeafBack');
   // Front shows the page being turned away; back shows the arriving page.
@@ -651,6 +690,7 @@ function flipTo(target, dir) {
     }, { once: true });
     setTimeout(function () { if (flipBusy) { leaf.classList.remove('anim-forward', 'anim-back', 'is-turning'); finishFlipTurn(); } }, 1300); // safety (matches the slow .95s turn + settle)
   })();
+  return true; // a turn started (animated) — runPendingFlip keeps the queue only while turns start
 }
 
 // ---- mode switching / navigation -------------------------------------------
@@ -755,6 +795,16 @@ function attachPageGestures(el, edgeFrac, mouseDrag) {
         startX = e.clientX; startY = e.clientY; startT = Date.now();
         panStartX = flipPanX; panStartY = flipPanY;
         tracking = true; dragging = false; pid = e.pointerId;
+      } else if (el.scrollHeight > el.clientHeight + 4 || el.scrollWidth > el.clientWidth + 4) {
+        // ITEM 2 (2026-12-03): zoomed Original wrap — the wrap is a
+        // real scroll container now (maxHeight caps it at the fit
+        // box), so a mouse drag pans it via scrollLeft/scrollTop.
+        // Touch already scrolls natively (touch-action pan-x pan-y);
+        // this is the mouse-drag path. panStartX/Y hold the scroll
+        // origin here (not the flipbook pan origin).
+        startX = e.clientX; startY = e.clientY; startT = Date.now();
+        panStartX = el.scrollLeft; panStartY = el.scrollTop;
+        tracking = true; dragging = false; pid = e.pointerId;
       }
       return;
     }
@@ -772,6 +822,13 @@ function attachPageGestures(el, edgeFrac, mouseDrag) {
       if (dragging) panFlip(panStartX + dx, panStartY + dy);
       return;
     }
+    // ITEM 2 (2026-12-03): zoomed Original drag pans the scroll
+    // container (mouse path; touch scrolls natively).
+    if (el.dataset.zoomPan === '1' && (el.scrollHeight > el.clientHeight + 4 || el.scrollWidth > el.clientWidth + 4)) {
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragging = true;
+      if (dragging) { el.scrollLeft = panStartX - dx; el.scrollTop = panStartY - dy; }
+      return;
+    }
     if (!dragging && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
       if (e.pointerType === 'mouse' && !mouseDrag) return;
       dragging = true;
@@ -785,18 +842,27 @@ function attachPageGestures(el, edgeFrac, mouseDrag) {
   function endGesture(e) {
     if (!tracking) return;
     tracking = false;
+    // ITEM 2/4 (2026-12-03): dx/dy are computed BEFORE the
+    // zoomPan/pinch early return, so a zoomed drag (or any drag over
+    // 12px) can stamp gestureTurnAt and swallow the release click —
+    // a click follows pointerup, so without this a drag ending in an
+    // edge third turned the page (a vertical drag turned back a
+    // spread, a zoomed pan turned too). A real tap (<=12px) still turns.
+    var dx = e.clientX - startX, dy = e.clientY - startY;
     // FIX AGENT G: a pinch in progress (or just ended) must never
     // turn the page, and a zoomed drag is a pan, not a turn. Never
     // clear the flip zoom transform here — applyFlipZoom owns it.
-    if (el.__savvyPinching || el.dataset.zoomPan === '1') { dragging = false; return; }
-    var dx = e.clientX - startX, dy = e.clientY - startY;
+    if (el.__savvyPinching || el.dataset.zoomPan === '1') {
+      if (el.dataset.zoomPan === '1' && (dragging || Math.abs(dx) > 12 || Math.abs(dy) > 12)) gestureTurnAt = Date.now();
+      dragging = false; return;
+    }
     el.style.transition = ''; el.style.transform = '';
     if (dragging) {
       dragging = false;
       if (Math.abs(dx) > 50) { gestureTurnAt = Date.now(); turnPage(dx < 0 ? 1 : -1); }
       return;
     }
-    if (Math.abs(dx) > 12 || Math.abs(dy) > 12) return; // a scroll, not a tap
+    if (Math.abs(dx) > 12 || Math.abs(dy) > 12) { gestureTurnAt = Date.now(); return; } // a scroll, not a tap — swallow the echo click so a vertical drag never turns
     if (Date.now() - startT > 600) return; // long press — selecting, not turning
     var sel = window.getSelection();
     if (sel && !sel.isCollapsed) return;
@@ -1134,10 +1200,12 @@ function armChevronIdle() {
 // natively (the browser consumes it); the keydown handler below is only
 // a fallback for embedded contexts that deliver the key.
 // Re-entry: the request itself lives in reader-shared.js
-// (requestFullscreenWithRetry) — it waits out the exit-settle window,
-// retries a transient failure once after 150ms, falls back to
-// document.documentElement if the shell is refused, and reports the
-// browser's real error (name + message) instead of "tap again".
+// (requestFullscreenWithRetry) — the primary path, kept untouched.
+// This file's fallback (used only if that helper is absent) is a
+// SINGLE synchronous attempt via requestFullscreenEl, then the real
+// error via fullscreenFailureText — no retry loop, no timer here.
+// The old 600ms exit-settle wait and 150ms retry in
+// reader-shared.js are removed — do not re-add any timer.
 // The Fullscreen button keeps its id/class hooks untouched.
 function refitForFullscreen() {
   if (!pdfDoc) return;
@@ -1166,23 +1234,26 @@ function toggleFullscreen() {
     });
     return;
   }
-  var tried = false;
-  function attempt() {
-    S.requestFullscreenEl(shell).catch(function (err) {
-      var kind = S.fullscreenFailureKind(err);
-      if (kind === 'transient' && !tried) { tried = true; attempt(); return; }
-      var text = S.fullscreenFailureText(kind, err);
-      status(text.status);
-      S.toast(text.toast);
-    });
-  }
-  attempt();
+  // Fallback when requestFullscreenWithRetry is absent: one
+  // attempt only, then the real error — no transient retry loop.
+  S.requestFullscreenEl(shell).catch(function (err) {
+    var kind = S.fullscreenFailureKind(err);
+    var text = S.fullscreenFailureText(kind, err);
+    status(text.status);
+    S.toast(text.toast);
+  });
 }
 
 // ---- wiring ----------------------------------------------------------------
 document.addEventListener('DOMContentLoaded', function () {
   canvas = $('pdfCanvas'); ctx = canvas.getContext('2d');
   S.fillWatermark();
+  // Font warm-up (2026-12-03): load Kalpurush (regular + bold) up
+  // front so it is ready before Smart Reading renders — otherwise
+  // the first Smart page can paint in a fallback font. The
+  // @font-face itself lives in the main document and the font is in
+  // the service-worker cache; this only warms it.
+  if (document.fonts && document.fonts.load) { document.fonts.load('16px "Kalpurush"').catch(function () {}); document.fonts.load('700 16px "Kalpurush"').catch(function () {}); }
   applyPrefs(); applyThemeToStage();
   var params = new URLSearchParams(location.search);
   var bookId = params.get('book');
@@ -1596,7 +1667,11 @@ document.addEventListener('DOMContentLoaded', function () {
   // Keyboard
   document.addEventListener('keydown', function (e) {
     if (!pdfDoc) return;
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+    // TEXT-INPUT-only return (2026-12-03): a search box, Go-to
+    // number or chapter select keeps editing, but the range scrubber
+    // (#pageScrub, type=range) must NOT swallow ArrowLeft/Right —
+    // its arrows turn the page (below), like everywhere else.
+    if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || (e.target.tagName === 'INPUT' && e.target.type !== 'range'))) return;
     // FIX AGENT G: Ctrl/Cmd + +/−/0 is READER zoom, not browser zoom
     // (the inspector's Ctrl+plus zoomed the whole browser, chrome
     // included). preventDefault stops the browser zoom.
@@ -1609,6 +1684,34 @@ document.addEventListener('DOMContentLoaded', function () {
     if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 's' || e.key === 'c')) { e.preventDefault(); return; }
     if (e.key === 'ArrowRight') { e.preventDefault(); mode === 'flipbook' ? flipTo(flipTarget(1), 1) : goTo(pageNum + 1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); mode === 'flipbook' ? flipTo(flipTarget(-1), -1) : goTo(pageNum - 1); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'PageDown' || e.key === 'PageUp' || e.key === 'Home' || e.key === 'End') {
+      // Scroll keys (2026-12-03): Smart scrolls its view; Original
+      // scrolls the wrap only while zoomed (at 100% the whole page
+      // is on screen, so there is nothing to scroll); Flipbook is
+      // left alone. No click-first needed — this is a document handler.
+      if (mode === 'flipbook') return;
+      var scroller = mode === 'smart' ? $('smartView') : (mode === 'original' && zoomFactor > 1.05 ? $('pageWrap') : null);
+      if (!scroller) return;
+      e.preventDefault();
+      if (e.key === 'ArrowDown') scroller.scrollTop += 120;
+      else if (e.key === 'ArrowUp') scroller.scrollTop -= 120;
+      else if (e.key === 'PageDown') scroller.scrollTop += scroller.clientHeight * 0.85;
+      else if (e.key === 'PageUp') scroller.scrollTop -= scroller.clientHeight * 0.85;
+      else if (e.key === 'Home') scroller.scrollTop = 0;
+      else if (e.key === 'End') scroller.scrollTop = scroller.scrollHeight;
+    }
+    else if (e.key === ' ') {
+      // Space scrolls down one screen — only when the focus is on
+      // the page itself (body / smartView / pageWrap), never on a
+      // button or input, where Space means click/type.
+      var st = e.target;
+      if (!(st === document.body || st === $('smartView') || st === $('pageWrap'))) return;
+      if (mode === 'flipbook') return;
+      var spaceScroller = mode === 'smart' ? $('smartView') : (mode === 'original' && zoomFactor > 1.05 ? $('pageWrap') : null);
+      if (!spaceScroller) return;
+      e.preventDefault();
+      spaceScroller.scrollTop += spaceScroller.clientHeight * 0.85;
+    }
     else if (e.key === 'f' || e.key === 'F') setMode(mode === 'flipbook' ? 'original' : 'flipbook');
     else if (e.key === 'b' || e.key === 'B') { var b = $('bookmarkBtn'); if (b) b.click(); }
     else if (e.key === 'Escape') { closePanels(); if (S.isFullscreen()) S.exitFullscreenDoc().catch(function () {}); }
