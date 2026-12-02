@@ -298,19 +298,18 @@ async function renderOriginal(n) {
   scale = Math.max(0.5, Math.min(scale, 3));
   var vp = page.getViewport({ scale: scale });
   canvas.height = vp.height; canvas.width = vp.width;
-  await page.render({ canvasContext: ctx, viewport: vp }).promise;
-  drawCanvasWatermark(vp);
+  // Subtle page-turn fade (opacity only, 180ms in CSS) — skipped under
+  // prefers-reduced-motion. The await below lets the faded-out frame
+  // paint before the new page fades back in.
+  var fade = !S.reducedMotion();
+  if (fade) canvas.style.opacity = '0';
+  try {
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  } finally {
+    if (fade) canvas.style.opacity = '1';
+  }
   updateProgressUI(); saveProgress();
   markThumb(n);
-}
-function drawCanvasWatermark(vp) {
-  var text = $('watermarkText') ? $('watermarkText').textContent : 'SAVVY Publications';
-  ctx.save(); ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = 'rgba(0,0,0,0.10)'; ctx.textAlign = 'center';
-  var stepX = 260, stepY = 170;
-  for (var y = stepY / 2; y < vp.height; y += stepY) for (var x = stepX / 2; x < vp.width; x += stepX) {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(-0.5); ctx.fillText(text, 0, 0); ctx.restore();
-  }
-  ctx.restore();
 }
 function buildThumbs() {
   var strip = $('thumbStrip'); if (!strip) return;
@@ -360,13 +359,9 @@ async function pageSnapshot(n) {
   var vp = page.getViewport({ scale: S.isFullscreen() ? 1.7 : 1.1 });
   var c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
   await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-  var cctx = c.getContext('2d');
-  cctx.save(); cctx.font = 'bold 16px sans-serif'; cctx.fillStyle = 'rgba(0,0,0,0.08)'; cctx.textAlign = 'center';
-  var text = $('watermarkText') ? $('watermarkText').textContent : '';
-  for (var y = 85; y < vp.height; y += 170) for (var x = 130; x < vp.width; x += 260) {
-    cctx.save(); cctx.translate(x, y); cctx.rotate(-0.5); cctx.fillText(text, 0, 0); cctx.restore();
-  }
-  cctx.restore();
+  // No watermark is drawn onto the page any more: the diagonal tiled
+  // stamp crossed the book text. A single faint footer mark below the
+  // page (reader.html .page-mark, filled by S.fillWatermark) replaces it.
   flipCanvases[n] = c;
   // Keep only nearby snapshots in memory (long books).
   Object.keys(flipCanvases).forEach(function (k) { if (Math.abs(+k - n) > 4) delete flipCanvases[k]; });
