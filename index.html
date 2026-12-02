@@ -17,6 +17,24 @@
   <nav><a href="index.html">Home</a> <a href="reader.html">Reader</a> <a href="epub.html">EPUB</a></nav>
 </header>
 <main class="container">
+  <!-- First-visit onboarding (2026-12-02): a dismissible welcome that
+       never blocks the page — a normal in-flow banner, not a modal or
+       overlay. Dismissal is remembered in localStorage
+       (savvyReaderWelcomeDismissed). The one primary action opens a
+       real free sample immediately: the site's own 3-page test PDF is
+       fetched, saved in this browser only, and opened in the reader —
+       no upload, no account, no sign-up. -->
+  <div class="welcome-banner" id="welcomeBanner" role="region" aria-label="Welcome to the SAVVY reader">
+    <div class="welcome-text">
+      <p class="welcome-title">New here? Read a free sample in seconds.</p>
+      <p class="muted">No account, no upload, no sign-up. Tap below and a free sample opens in the reader — saved in your browser only, just like a book you upload yourself.</p>
+    </div>
+    <p class="welcome-actions">
+      <button class="btn btn-primary" id="welcomeSampleBtn" type="button">Try a free sample</button>
+      <button class="btn btn-ghost" id="welcomeDismissBtn" type="button" aria-label="Dismiss the welcome message">Dismiss</button>
+    </p>
+  </div>
+
   <section class="hero nature-hero">
     <div class="hero-copy">
       <span class="eyebrow">Premium Reader — Free</span>
@@ -32,9 +50,12 @@
         <a class="btn btn-ghost btn-lg" href="reader.html">Open Reader →</a>
       </div>
       <p class="hero-note">Free • Offline reading • No account needed • Watermark protected</p>
+      <a class="hero-scroll-cue" href="#how-title">See how it works
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14" /><path d="m6 13 6 6 6-6" /></svg>
+      </a>
     </div>
     <figure class="hero-photo">
-      <img src="images/nature-v2/green-hill-valley-reader.jpg" alt="A reader sitting on a grassy hillside, reading a book with green mountains behind her" width="1125" height="750">
+      <img src="images/nature-v2/green-hill-valley-reader.jpg" alt="A reader sitting on a grassy hillside, reading a book with green mountains behind her" width="1125" height="750" fetchpriority="high">
       <div class="hero-mist" aria-hidden="true"></div>
       <figcaption>Reading, out in the hills</figcaption>
     </figure>
@@ -42,13 +63,28 @@
 
   <div class="notice"><strong>How upload works — please read:</strong> When you choose a PDF or EPUB below, the file is read <strong>in your own browser only</strong>. It is <strong>not sent to any server</strong> — there is no server here, this is a free static site. The book is saved in <strong>your browser's own storage (IndexedDB)</strong> on this device, so you can read it offline later on this same device and browser. If you clear your browser data, or use another device, you will need to upload the file again. This is local-browser reading only for now.</div>
 
+  <!-- Free sample — instant value, zero friction. These are the reader's
+       own sample files already on this site (test-books/); tapping one
+       fetches it, saves it in this browser only via the same saveBook()
+       path as an upload, and opens it in the reader. No invented book. -->
+  <section class="card sample-card" id="free-sample" aria-labelledby="sample-title">
+    <h2 id="sample-title">Try a free sample — no upload, no sign-up</h2>
+    <p class="muted">These are this reader's own sample files, already on the site. Tap one and it opens in the reader, saved in your browser only — exactly like a book you upload yourself.</p>
+    <p class="sample-actions">
+      <button class="btn btn-primary btn-lg" id="samplePdfBtn" type="button">Read free PDF sample — 3 pages</button>
+      <button class="btn btn-secondary btn-lg" id="sampleEpubBtn" type="button">Read free EPUB sample — 2 chapters</button>
+    </p>
+    <p id="sampleStatus" class="muted" aria-live="polite"></p>
+    <p><button class="btn btn-ghost btn-sm" id="welcomeAgainBtn" type="button">Show the welcome message again</button></p>
+  </section>
+
   <section aria-labelledby="how-title">
     <h2 id="how-title">How it works</h2>
     <div class="steps">
       <article class="step">
         <span class="step-num" aria-hidden="true">1</span>
         <h3>Upload a PDF or EPUB</h3>
-        <p class="muted">Choose a book file from your phone or computer. The format is detected automatically. The file stays in your browser — nothing is sent to a server.</p>
+        <p class="muted">Choose a book file from your phone or computer. The format is detected automatically. The file stays in your browser — nothing is sent to a server. Or skip the upload: <a href="#free-sample">try a free sample</a> first.</p>
       </article>
       <article class="step">
         <span class="step-num" aria-hidden="true">2</span>
@@ -75,7 +111,7 @@
       </article>
       <article class="nature-card">
         <figure>
-          <img src="images/nature-v2/mountain-lake-dawn.jpg" alt="A person seen from behind, standing by a calm mountain lake" width="500" height="750" loading="lazy">
+          <img src="images/nature-v2/mountain-lake-dawn.jpg" alt="A still mountain lake at dawn, snow peaks reflected in the water, pine shores and mist" width="500" height="750" loading="lazy">
           <figcaption><strong>Beside the lake</strong><span>Quiet water, mountains behind</span></figcaption>
         </figure>
       </article>
@@ -120,7 +156,7 @@
         </div>
       </article>
     </div>
-    <p><a class="btn btn-ghost" href="#library">More in the Library ↓</a></p>
+    <!-- Full Library with search, filter and sort is coming in the next part (Part 3) — no link to it yet, because it does not exist. -->
   </section>
 
   <section aria-labelledby="why-title">
@@ -147,6 +183,24 @@
         <p class="limit">Limit: there is no server account, so nothing syncs to another device.</p>
       </article>
     </div>
+  </section>
+
+  <!-- Reading moment — VISUAL STORYTELLING 2026-12-02: the fifth v2
+       image (warm-reading-nature.jpg) was the only one missing from
+       this home page. Split band, photo right / solid panel left;
+       no invented quote or testimonial — the image is the moment,
+       the copy only states how offline reading works. -->
+  <section class="reading-moment" aria-labelledby="moment-title">
+    <div class="reading-moment-copy">
+      <span class="eyebrow">A quiet hour</span>
+      <h2 id="moment-title">Slow reading, wherever the day finds you</h2>
+      <p class="muted">Your last page is saved in this browser, so a quiet hour under a tree and a quiet hour at home pick up on the same page — even with no internet.</p>
+      <p><a class="btn btn-secondary" href="#upload">Upload a book to read</a></p>
+    </div>
+    <figure class="reading-moment-photo">
+      <img src="images/nature-v2/warm-reading-nature.jpg" alt="A reader under a tree by a lake at golden hour, seen from behind, book open" width="2048" height="1152" loading="lazy">
+      <figcaption>Golden hour, one quiet page at a time</figcaption>
+    </figure>
   </section>
 
   <section class="card" id="upload">
@@ -213,5 +267,10 @@
   });
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
+<nav class="mobile-nav" aria-label="Quick navigation">
+  <a href="index.html" aria-current="page"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5 10.5V20h14v-9.5"/></svg><span>Home</span></a>
+  <a href="reader.html"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h6v16H5zM13 4h6v16h-6z"/></svg><span>Reader</span></a>
+  <a href="epub.html"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h6M9 16h6"/></svg><span>EPUB</span></a>
+</nav>
 </body>
 </html>
