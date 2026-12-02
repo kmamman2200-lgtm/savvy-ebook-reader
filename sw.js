@@ -1,6 +1,6 @@
 // Service worker: caches the app shell only (HTML/CSS/JS), NOT book files.
 // Books are stored separately in the browser (IndexedDB) by the reader itself.
-const CACHE='savvy-reader-v2';
+const CACHE='savvy-reader-v3'; // Phase 01 — emerald/ivory design system
 const SHELL=['./','index.html','reader.html','epub.html','styles.css','app.js','reader.js','anti-screenshot.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).catch(()=>{}));self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));});
