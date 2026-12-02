@@ -586,7 +586,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var list = S.loadList(currentBookId, 'bookmarks');
     if (list.some(function (b) { return b.page === pageNum; })) { status('Page ' + pageNum + ' is already bookmarked.'); return; }
     list.push({ page: pageNum, label: '', at: Date.now() }); S.saveList(currentBookId, 'bookmarks', list);
-    renderSideLists(); status('Bookmarked page ' + pageNum + '. You will resume here next time.');
+    renderSideLists(); status('Bookmarked page ' + pageNum + '. You will resume here next time.'); S.toast('Bookmarked page ' + pageNum + '.', 'success');
   };
   var goBtn = $('goBtn'); if (goBtn) goBtn.onclick = function () { var v = parseInt($('goPage').value, 10); if (v) goTo(v); };
   var hlBtn = $('highlightBtn'); if (hlBtn) hlBtn.onclick = function () {
@@ -595,13 +595,13 @@ document.addEventListener('DOMContentLoaded', function () {
     var color = ($('highlightColor') && $('highlightColor').value) || '#ffe58a';
     var list = S.loadList(currentBookId, 'highlights');
     list.push({ page: pageNum, text: text.slice(0, 300), color: color, at: Date.now() });
-    S.saveList(currentBookId, 'highlights', list); renderSideLists(); refreshSmartHighlights(); status('Highlighted and saved.');
+    S.saveList(currentBookId, 'highlights', list); renderSideLists(); refreshSmartHighlights(); status('Highlighted and saved.'); S.toast('Highlighted and saved.', 'success');
   };
   var noteBtn = $('addNoteBtn'); if (noteBtn) noteBtn.onclick = function () {
     var inp = $('noteInput'); var text = inp.value.trim(); if (!text || !pdfDoc) return;
     var list = S.loadList(currentBookId, 'notes');
     list.push({ page: pageNum, text: text, at: Date.now() });
-    S.saveList(currentBookId, 'notes', list); inp.value = ''; renderSideLists();
+    S.saveList(currentBookId, 'notes', list); inp.value = ''; renderSideLists(); S.toast('Note saved.', 'success');
   };
   document.addEventListener('click', function (e) {
     var bm = e.target.closest('[data-bm]'); if (bm) { goTo(S.loadList(currentBookId, 'bookmarks')[+bm.dataset.bm].page); closePanels(); return; }
