@@ -80,6 +80,14 @@
   document.addEventListener('selectstart', function (e) {
     // Allow selecting in text inputs (name/email fields), block elsewhere.
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    // C2: allow text selection inside the Smart Reading view, so the
+    // Highlight button can work (window.getSelection() was always empty
+    // before, and Highlight always reported "Select some text… first").
+    // Selection stays blocked in Original / Flipbook views (canvas pages)
+    // and copy/cut/print shortcuts are still intercepted elsewhere, so
+    // this does not open a copy path on its own. (The EPUB rendition lives
+    // in its own iframe document, so its selection was never affected.)
+    if (e.target && e.target.closest && e.target.closest('#smartView')) return;
     e.preventDefault();
   });
 })();
