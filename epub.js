@@ -102,7 +102,18 @@ function fitFlipbookFrame() {
   var viewer = $('epubViewer'), bar = $('readerToolbar'), stage = $('readerStage');
   if (!viewer) return;
   var barH = bar ? Math.round(bar.getBoundingClientRect().height) : 0;
-  var h = Math.max(420, Math.round(window.innerHeight - barH - 24));
+  // FIT-PAGE (2026-12-03): the old h = innerHeight - barH - 24 never
+  // subtracted the stage padding or the floating bar, so the viewer
+  // bottom sat below the fold and the spread's bottom was cut off at
+  // 100% zoom. The frame now takes exactly the measured space: the
+  // scroll target below puts the stage top at barH + 12, the viewer
+  // starts after the stage margin/padding, and it must end above the
+  // floating bar — S.fitSpace() measures all of it. The -12 is the
+  // scroll offset itself (the stage is scrolled to 12px below the
+  // toolbar, so the viewer starts 12px lower than fitSpace's top).
+  var fit = S.fitSpace ? S.fitSpace() : null;
+  var h = fit ? Math.round(fit.availH - 12) : Math.round(window.innerHeight - barH - 140);
+  h = Math.max(340, h);
   viewer.style.height = h + 'px';
   try { rendition.resize(); } catch (e) {}
   // Bring the frame into view just below the sticky toolbar.
@@ -330,6 +341,11 @@ function updateProgressUI() {
     if (lbl) lbl.textContent = label;
     var info = $('pageInfo'); if (info) info.textContent = label;
     var pill = $('epubFloatPill'); if (pill) pill.textContent = label;
+    // FIT-PAGE (2026-12-03): the fullscreen page pill (see styles.css
+    // .fs-page-pill) — in fullscreen the toolbar and the floating bar
+    // both fade on idle, leaving no page number on screen. This pill
+    // never fades. Same label as the floating pill ("Ch 1 of 2 · 33%").
+    var fsp = $('fsPagePill'); if (fsp) fsp.textContent = label;
     var scrub = $('epubScrub');
     if (scrub && !scrubbing) { scrub.value = String(pct); updateScrubBubble(pct, false); }
     updateBookmarkMark();
@@ -1490,11 +1506,19 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
   // Keep the Flipbook frame filling the viewport when the window changes.
+  // FIT-PAGE (2026-12-03): Smart/Original also need a re-layout on
+  // resize — their viewer height is CSS (100dvh-based) so the box
+  // grows/shrinks with the window, but ePub.js only re-lays out the
+  // iframe when rendition.resize() is called; without it the pages
+  // kept the old viewport's pagination.
   var flipResizeTimer = null;
   window.addEventListener('resize', function () {
-    if (mode !== 'flipbook') return;
+    if (!rendition) return;
     clearTimeout(flipResizeTimer);
-    flipResizeTimer = setTimeout(fitFlipbookFrame, 150);
+    flipResizeTimer = setTimeout(function () {
+      if (mode === 'flipbook') fitFlipbookFrame();
+      else { try { rendition.resize(); } catch (e) {} }
+    }, 150);
   });
   document.querySelectorAll('[data-mode-btn]').forEach(function (b) {
     b.addEventListener('click', function () { setMode(b.dataset.modeBtn); });
