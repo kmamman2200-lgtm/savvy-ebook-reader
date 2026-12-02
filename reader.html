@@ -24,7 +24,7 @@
 <title>Reader — SAVVY Publications</title>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="amazing.css"><!-- AMAZING FEATURES (2026-12-02): finish celebration, focus mode, goal ring, quote card, streak lights, offline badge -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="vendor/pdf.min.js"></script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -94,6 +94,7 @@
         <label>Font <select id="fontSelect" aria-label="Font"><option value="serif">Serif</option><option value="sans">Sans</option></select></label>
         <label>Line height <input type="range" id="lineHeightRange" min="1.3" max="2.2" step="0.1" value="1.7" aria-label="Line height"> <span id="lineHeightVal">1.7</span></label>
         <label>Margins <input type="range" id="marginRange" min="8" max="64" step="4" value="24" aria-label="Margins"> <span id="marginVal">24px</span></label>
+        <p class="muted settings-note" id="textSettingsNote" hidden>Text and comfort settings work in Smart Reading only — Original and Flipbook show the page as printed, so there is nothing for them to change.</p>
       </section>
       <section class="settings-group" aria-label="Zoom and fit">
         <h3>Zoom &amp; fit</h3>
@@ -130,6 +131,8 @@
     <h3>Search inside the book</h3>
     <label for="searchInput">Search</label>
     <input type="text" id="searchInput" placeholder="Type a word or phrase…">
+    <p class="muted" id="searchCount" aria-live="polite"></p>
+    <p class="btn-row" id="searchNavRow" hidden><button class="btn btn-secondary btn-sm" id="searchPrevBtn" type="button">← Previous match</button><button class="btn btn-secondary btn-sm" id="searchNextBtn" type="button">Next match →</button></p>
     <ul id="searchResults" class="result-list"><li class="muted">Type a word or phrase to search this book.</li></ul>
   </section>
   <section class="reader-panel card" id="notesPanel" hidden aria-label="Bookmarks, highlights and notes">
@@ -166,11 +169,12 @@
       <input type="file" id="pdfFile2" class="sr-only" tabindex="-1" accept="application/pdf,application/epub+zip,.pdf,.epub">
     </div>
     <div id="view-smart" class="reader-view">
-      <div id="smartView" class="smart-view font-serif" lang="bn" tabindex="0" aria-label="Smart Reading view — reflowable text"></div>
+      <div id="smartView" class="smart-view font-serif" tabindex="0" aria-label="Smart Reading view — reflowable text"></div>
     </div>
     <div id="view-original" class="reader-view" hidden>
       <div class="page-wrap" id="pageWrap">
         <canvas id="pdfCanvas"></canvas>
+        <div class="search-overlay" id="searchOverlay" aria-hidden="true"></div>
         <p class="page-mark" aria-hidden="true"><span id="watermarkText">SAVVY Publications</span></p>
       </div>
       <div id="thumbStripWrap" class="thumb-strip-wrap">
@@ -189,6 +193,10 @@
         <div class="flip-spine" aria-hidden="true"></div>
       </div>
       <p class="muted" id="flipHint" style="text-align:center">—</p>
+      <!-- AUDIT FIX 9: Flipbook had no watermark mark (the only one lived
+           in #pageWrap = Original mode). Same faint footer mark as the
+           other modes, filled by S.fillWatermark() via .js-watermark-text. -->
+      <p class="page-mark" aria-hidden="true"><span class="js-watermark-text">SAVVY Publications</span></p>
     </div>
     <!-- PREMIUM PAGE MOVEMENT — PDF (2026-12-02): floating one-tap page
          controls. Always visible while a book is open, so turning a page
@@ -230,7 +238,7 @@
     </div>
   </div>
 </div>
-<footer>SAVVY Publications — Reader • Pages are rendered as canvas images, not a downloadable file.</footer>
+<footer>SAVVY Publications — Reader • Pages are rendered as canvas images, not a downloadable file. • Bangla font: Kalpurush.</footer>
 <script src="anti-screenshot.js"></script>
 <script src="reader-shared.js"></script>
 <script src="library-3d.js"></script>
