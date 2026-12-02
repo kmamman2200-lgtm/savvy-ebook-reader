@@ -53,13 +53,9 @@
     if (pct >= 25) return 'A quarter in — you have made a good start.';
     return '';
   }
-  // Honest progress label: percent + page + pages left + milestone words.
+  // Quiet progress label: "1 of 3". Nothing chatty, no milestones.
   function progressLabel(pct, page, total) {
-    var left = Math.max(0, total - page);
-    var s = pct + '% • Page ' + page + ' of ' + total + ' • ' +
-      (left > 0 ? left + (left === 1 ? ' page' : ' pages') + ' left' : 'last page');
-    var m = milestoneFor(pct);
-    return m ? s + ' • ' + m : s;
+    return page + ' of ' + total;
   }
   function savePrefs(p) {
     try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch (e) {}
