@@ -11,6 +11,12 @@ if (typeof pdfjsLib !== 'undefined') pdfjsLib.GlobalWorkerOptions.workerSrc = 'v
 var S = window.SavvyReader;
 var prefs = S.loadPrefs();
 var pdfDoc = null, pageNum = 1, scale = 1.2, fitMode = 'width';
+// FIX AGENT G (2026-12-02): one zoom state per mode, driven by pinch,
+// double-tap, the Aa Zoom buttons, Ctrl/Cmd + +/−/0 and Ctrl+wheel
+// alike — Smart reflows the font size, Original multiplies the fit
+// scale (the wrap scrolls, so zoomed text can always be panned into
+// view), Flipbook scales the stage with pan. See zoomStep/zoomReset.
+var zoomFactor = 1, flipZoom = 1, flipPanX = 0, flipPanY = 0;
 var currentBookId = 'sample', currentBookName = 'Sample book';
 var mode = prefs.mode || 'smart';
 var outline = [];
@@ -51,6 +57,11 @@ function setHasBook(on) {
   var shell = $('readerShell'); if (shell) shell.classList.toggle('has-book', !!on);
   var stage = $('readerStage'); if (stage) stage.classList.toggle('has-book', !!on);
   var empty = $('pdfEmpty'); if (empty) empty.hidden = !!on;
+  // FIX AGENT G: while a book is open the page is in reading mode —
+  // the site header, hero banner, progress line, shortcuts/footer and
+  // bottom nav hide (see styles.css body.is-reading), so the book
+  // gets the screen. Removed again when no book is open.
+  document.body.classList.toggle('is-reading', !!on);
 }
 
 function $(id) { return document.getElementById(id); }
@@ -70,9 +81,18 @@ function applyPrefs() {
     smart.classList.toggle('font-serif', prefs.font !== 'sans');
   }
   var sel = $('themeSelect'); if (sel) sel.value = prefs.theme;
+  var fsel = $('fontSelect'); if (fsel) fsel.value = prefs.font;
   var fs = $('fontSizeVal'); if (fs) fs.textContent = prefs.fontSize + 'px';
   var lh = $('lineHeightVal'); if (lh) lh.textContent = prefs.lineHeight.toFixed(1);
   var mg = $('marginVal'); if (mg) mg.textContent = prefs.margins + 'px';
+  // FIX AGENT G (item 5): the labels above read from prefs, but the
+  // sliders themselves were never moved — they sat at their HTML
+  // defaults (1.7 / 24) whatever prefs said, so the label could read
+  // "1.3" while the slider sat at 1.7. One source of truth now: the
+  // slider positions are set from the same prefs as the labels, on
+  // every applyPrefs() (load, preset, slider drag, mode change).
+  var lhR = $('lineHeightRange'); if (lhR) lhR.value = String(prefs.lineHeight);
+  var mgR = $('marginRange'); if (mgR) mgR.value = String(prefs.margins);
   var snd = $('soundToggle'); if (snd) snd.checked = !!prefs.sound;
   document.querySelectorAll('[data-mode-btn]').forEach(function (b) {
     b.classList.toggle('active', b.dataset.modeBtn === mode);
@@ -394,7 +414,16 @@ async function renderOriginal(n) {
   var availW = Math.min(wrap.clientWidth || cap, cap);
   if (fitMode === 'width') scale = availW / base.width;
   else if (fitMode === 'height') scale = (window.innerHeight * 0.82) / base.height;
-  scale = Math.max(0.5, Math.min(scale, 3));
+  // FIX AGENT G: the reader zoom multiplies the fit scale (zoomFactor
+  // 1 = fit). The old Zoom buttons overwrote `scale` directly and set
+  // fitMode='custom', so pinch, buttons and Fit could never agree on
+  // one state; now they all drive zoomFactor (see zoomStep).
+  scale = Math.max(0.5, Math.min(scale * zoomFactor, 3));
+  // A pinch preview transform (live CSS scale) is cleared before the
+  // crisp re-render; the wrap scrolls while zoomed, so zoomed text
+  // can always be panned into view (see .page-wrap.zoomed).
+  canvas.style.transform = ''; canvas.style.transformOrigin = '';
+  if (wrap) { wrap.classList.toggle('zoomed', zoomFactor > 1.05); wrap.dataset.zoomPan = zoomFactor > 1.05 ? '1' : ''; }
   var vp = page.getViewport({ scale: scale });
   canvas.height = vp.height; canvas.width = vp.width;
   // Subtle page-turn fade (opacity only, 180ms in CSS) — skipped under
@@ -455,7 +484,9 @@ async function pageSnapshot(n) {
   if (flipCanvases[n]) return flipCanvases[n];
   var page = await pdfDoc.getPage(n);
   // Bigger snapshot in fullscreen so the turning leaf fills the screen.
-  var vp = page.getViewport({ scale: S.isFullscreen() ? 1.7 : 1.1 });
+  // FIX AGENT G: also bigger while pinch-zoomed in (flipZoom > 1.4),
+  // or the zoomed spread would be a blown-up 1.1x snapshot.
+  var vp = page.getViewport({ scale: (S.isFullscreen() || flipZoom > 1.4) ? 1.7 : 1.1 });
   var c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
   await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
   // No watermark is drawn onto the page any more: the diagonal tiled
@@ -587,6 +618,56 @@ function turnPage(dir) {
   if (mode === 'flipbook') flipTo(flipTarget(dir), dir);
   else goTo(pageNum + dir);
 }
+// ---- Reader zoom (fix agent G, 2026-12-02) ------------------------------
+// One zoom step for every mode, driven by pinch, double-tap, the Aa
+// Zoom buttons, Ctrl/Cmd + +/−/0 and Ctrl+wheel alike:
+//  - Smart: the font size steps (the same A+/A− logic, ±2px, 14–28px)
+//    and the page reflows — never clipped, nothing to pan.
+//  - Original: zoomFactor multiplies the fit scale; the wrap scrolls
+//    while zoomed (.page-wrap.zoomed), so zoomed text can always be
+//    panned into view — never clipped with no way to reach it.
+//  - Flipbook: a CSS scale on the stage plus pan (panFlip); snapshots
+//    re-render at 1.7x when zoomed in, so the zoomed spread stays crisp.
+function zoomStep(dir) {
+  if (!pdfDoc) return;
+  if (mode === 'smart') {
+    prefs.fontSize = Math.max(14, Math.min(28, prefs.fontSize + dir * 2));
+    applyPrefs();
+    if (S.showZoomBadge) S.showZoomBadge('Text ' + prefs.fontSize + 'px');
+  } else if (mode === 'original') {
+    zoomFactor = Math.max(1, Math.min(2.5, zoomFactor * (dir > 0 ? 1.25 : 0.8)));
+    renderOriginal(pageNum).catch(function () {});
+    if (S.showZoomBadge) S.showZoomBadge(Math.round(zoomFactor * 100) + '% — drag to pan');
+  } else {
+    flipZoom = Math.max(1, Math.min(2.5, flipZoom * (dir > 0 ? 1.25 : 0.8)));
+    if (flipZoom <= 1.05) { flipZoom = 1; flipPanX = 0; flipPanY = 0; }
+    applyFlipZoom();
+    if (S.showZoomBadge) S.showZoomBadge(Math.round(flipZoom * 100) + '% — drag to pan');
+  }
+}
+function zoomReset() {
+  if (!pdfDoc) return;
+  zoomFactor = 1; flipZoom = 1; flipPanX = 0; flipPanY = 0;
+  if (mode === 'smart') { prefs.fontSize = 18; applyPrefs(); }
+  else if (mode === 'original') { fitMode = 'width'; renderOriginal(pageNum).catch(function () {}); }
+  else applyFlipZoom();
+  if (S.showZoomBadge) S.showZoomBadge('Fit to page');
+}
+function applyFlipZoom() {
+  var st = $('flipStage'); if (!st) return;
+  st.dataset.zoomPan = flipZoom > 1.05 ? '1' : '';
+  if (flipZoom <= 1.05) { st.style.transform = ''; st.style.transformOrigin = ''; return; }
+  st.style.transform = 'translate(' + flipPanX + 'px,' + flipPanY + 'px) scale(' + flipZoom + ')';
+}
+function panFlip(x, y) {
+  var st = $('flipStage'); if (!st) return;
+  var w = st.offsetWidth || 1, h = st.offsetHeight || 1;
+  var mx = Math.max(0, (w * (flipZoom - 1)) / 2 + 20);
+  var my = Math.max(0, (h * (flipZoom - 1)) / 2 + 20);
+  flipPanX = Math.max(-mx, Math.min(mx, x));
+  flipPanY = Math.max(-my, Math.min(my, y));
+  applyFlipZoom();
+}
 // ---- Premium Page Movement: one-tap edge zones + swipe/drag ------------
 // One handler for Smart, Original and Flipbook: a tap in the outer edge
 // (~15%; Flipbook keeps its wider 35% side zones) turns the page, and a
@@ -600,15 +681,39 @@ function turnPage(dir) {
 function attachPageGestures(el, edgeFrac, mouseDrag) {
   if (!el) return;
   var startX = 0, startY = 0, startT = 0, tracking = false, dragging = false, pid = null;
+  var panStartX = 0, panStartY = 0; // flipbook pan origin while zoomed
   el.addEventListener('pointerdown', function (e) {
     if (e.button !== undefined && e.button !== 0) return;
+    // FIX AGENT G: a second finger is a pinch, never a turn — stand
+    // down at once (pointerdown fires before the pinch touchstart).
+    if (e.isPrimary === false) { tracking = false; dragging = false; el.style.transition = ''; if (!el.dataset.zoomPan) el.style.transform = ''; return; }
+    if (el.__savvyPinching) return;
+    // FIX AGENT G: while zoomed, a drag PANS instead of turning —
+    // the Original wrap scrolls natively, the Flipbook stage pans
+    // via panFlip(). Taps never turn while zoomed either (the chrome
+    // returns on tap; Next/chevrons/keys still turn).
+    if (el.dataset.zoomPan === '1') {
+      if (el.id === 'flipStage') {
+        startX = e.clientX; startY = e.clientY; startT = Date.now();
+        panStartX = flipPanX; panStartY = flipPanY;
+        tracking = true; dragging = false; pid = e.pointerId;
+      }
+      return;
+    }
     if (e.target.closest('button,a,input,select,textarea,.thumb')) return;
     startX = e.clientX; startY = e.clientY; startT = Date.now();
     tracking = true; dragging = false; pid = e.pointerId;
   });
   el.addEventListener('pointermove', function (e) {
     if (!tracking || e.pointerId !== pid) return;
+    if (el.__savvyPinching) { tracking = false; dragging = false; return; }
     var dx = e.clientX - startX, dy = e.clientY - startY;
+    // FIX AGENT G: zoomed Flipbook drag pans the stage (clamped).
+    if (el.dataset.zoomPan === '1' && el.id === 'flipStage') {
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragging = true;
+      if (dragging) panFlip(panStartX + dx, panStartY + dy);
+      return;
+    }
     if (!dragging && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
       if (e.pointerType === 'mouse' && !mouseDrag) return;
       dragging = true;
@@ -622,6 +727,10 @@ function attachPageGestures(el, edgeFrac, mouseDrag) {
   function endGesture(e) {
     if (!tracking) return;
     tracking = false;
+    // FIX AGENT G: a pinch in progress (or just ended) must never
+    // turn the page, and a zoomed drag is a pan, not a turn. Never
+    // clear the flip zoom transform here — applyFlipZoom owns it.
+    if (el.__savvyPinching || el.dataset.zoomPan === '1') { dragging = false; return; }
     var dx = e.clientX - startX, dy = e.clientY - startY;
     el.style.transition = ''; el.style.transform = '';
     if (dragging) {
@@ -656,6 +765,12 @@ function setMode(m, silent) {
     var el = $('view-' + k); if (el) el.hidden = (k !== m);
   });
   var strip = $('thumbStripWrap'); if (strip) strip.hidden = (m !== 'original');
+  // FIX AGENT G: thumbnails only exist in Original — leaving it hides
+  // the strip again (and its toggle) so the chrome stays gone.
+  if (m !== 'original') {
+    var sh = $('readerShell'); if (sh) sh.classList.remove('show-thumbs');
+    var tb = $('thumbsToggleBtn'); if (tb) tb.setAttribute('aria-pressed', 'false');
+  }
   applyPrefs();
   revealToolbar();
   if (m === 'flipbook') ensureToolbarVisible();
@@ -852,6 +967,10 @@ var idleTimer = null;
 function revealToolbar() {
   var bar = $('readerToolbar'); if (!bar) return;
   bar.classList.remove('auto-hidden');
+  // FIX AGENT G: the floating page pill fades on the SAME idle cycle
+  // as the toolbar — one slim bar + the page, nothing else, while
+  // reading; both return together on the next tap/hover/key press.
+  var nav = $('floatNav'); if (nav) nav.classList.remove('nav-hidden');
   clearTimeout(idleTimer);
   // The chrome fades away after a few seconds of reading, in every
   // mode, and returns on the next tap, mouse move or key press (see
@@ -865,6 +984,7 @@ function revealToolbar() {
     if (bar.contains(document.activeElement)) { revealToolbar(); return; } // keyboard focus inside the toolbar
     if (document.querySelector('.reader-panel:not([hidden])')) { revealToolbar(); return; }
     bar.classList.add('auto-hidden');
+    if (nav) nav.classList.add('nav-hidden');
   }, 4000);
 }
 function ensureToolbarVisible() {
@@ -890,8 +1010,22 @@ function armAutoHide() {
   if (bar) {
     bar.addEventListener('pointerenter', function () { clearTimeout(idleTimer); bar.classList.remove('auto-hidden'); });
     bar.addEventListener('focusin', function () { clearTimeout(idleTimer); bar.classList.remove('auto-hidden'); });
+    // FIX AGENT G: the hidden bar must return on a tap ON the bar
+    // itself. The old bar had pointer-events:none when hidden, so a
+    // tap passed through to the page (and the click was refused as
+    // "covered"); the bar now stays hit-testable (see styles.css) and
+    // pointerdown here reveals it before the click lands.
+    bar.addEventListener('pointerdown', revealToolbar, { passive: true });
     bar.addEventListener('pointerleave', revealToolbar);
     bar.addEventListener('focusout', revealToolbar);
+  }
+  // FIX AGENT G: the floating pill returns the same way — hovering or
+  // tapping the faded pill brings it (and the toolbar) back at once.
+  var nav = $('floatNav');
+  if (nav) {
+    nav.addEventListener('pointerenter', function () { clearTimeout(idleTimer); nav.classList.remove('nav-hidden'); revealToolbar(); });
+    nav.addEventListener('pointerdown', revealToolbar, { passive: true });
+    nav.addEventListener('focusin', revealToolbar);
   }
   revealToolbar();
 }
@@ -933,17 +1067,20 @@ function armChevronIdle() {
   wakeChevrons();
 }
 
-// ---- fullscreen (fixed 2026-12-02; failure UX fixed 2026-12-02) ----------
+// ---- fullscreen (fixed 2026-12-02; failure UX fixed 2026-12-02;
+// re-entry fixed by fix agent G, 2026-12-02) --------------------------
 // The whole .reader-shell (toolbar + stage) goes fullscreen, so the
 // Exit Fullscreen button stays reachable. Failures are shown as a plain
 // message instead of failing silently, and the current mode re-renders
 // to fill the screen once the fullscreen layout settles. Escape exits
 // natively (the browser consumes it); the keydown handler below is only
 // a fallback for embedded contexts that deliver the key.
-// Failure UX: the rejection is classified (S.fullscreenFailureKind) —
-// a real permission/embed block is shown once, plainly, and never
-// retried; a transient failure is retried once in the same user
-// gesture before any message appears.
+// Re-entry: the request itself lives in reader-shared.js
+// (requestFullscreenWithRetry) — it waits out the exit-settle window,
+// retries a transient failure once after 150ms, falls back to
+// document.documentElement if the shell is refused, and reports the
+// browser's real error (name + message) instead of "tap again".
+// The Fullscreen button keeps its id/class hooks untouched.
 function refitForFullscreen() {
   if (!pdfDoc) return;
   if (mode === 'original') renderOriginal(pageNum);
@@ -963,12 +1100,20 @@ function toggleFullscreen() {
   var shell = $('readerShell') || $('readerStage');
   if (!shell) return;
   if (S.isFullscreen()) { S.exitFullscreenDoc().catch(function () {}); return; }
+  if (S.requestFullscreenWithRetry) {
+    S.requestFullscreenWithRetry(shell, function (err, kind) {
+      var text = S.fullscreenFailureText(kind, err);
+      status(text.status);
+      S.toast(text.toast);
+    });
+    return;
+  }
   var tried = false;
   function attempt() {
     S.requestFullscreenEl(shell).catch(function (err) {
       var kind = S.fullscreenFailureKind(err);
       if (kind === 'transient' && !tried) { tried = true; attempt(); return; }
-      var text = S.fullscreenFailureText(kind);
+      var text = S.fullscreenFailureText(kind, err);
       status(text.status);
       S.toast(text.toast);
     });
@@ -1129,10 +1274,14 @@ document.addEventListener('DOMContentLoaded', function () {
       if (pdfDoc) goTo(v);
     });
   }
-  $('zoomIn').onclick = async function () { if (mode === 'original' && pdfDoc) { fitMode = 'custom'; scale = Math.min(scale + 0.2, 3); await renderOriginal(pageNum); } else if (mode === 'smart') { prefs.fontSize = Math.min(prefs.fontSize + 2, 28); applyPrefs(); } };
-  $('zoomOut').onclick = async function () { if (mode === 'original' && pdfDoc) { fitMode = 'custom'; scale = Math.max(scale - 0.2, 0.5); await renderOriginal(pageNum); } else if (mode === 'smart') { prefs.fontSize = Math.max(prefs.fontSize - 2, 14); applyPrefs(); } };
-  var fitW = $('fitWidthBtn'); if (fitW) fitW.onclick = async function () { fitMode = 'width'; if (pdfDoc) await renderOriginal(pageNum); };
-  var fitH = $('fitHeightBtn'); if (fitH) fitH.onclick = async function () { fitMode = 'height'; if (pdfDoc) await renderOriginal(pageNum); };
+  // FIX AGENT G: Zoom +/− drive the shared zoomStep() in every mode
+  // (Smart font, Original canvas scale + pan, Flipbook stage scale +
+  // pan) — the old Original-only handler did nothing in Flipbook and
+  // nothing visible was wired for Smart here. Fit restores 100%.
+  $('zoomIn').onclick = function () { zoomStep(1); };
+  $('zoomOut').onclick = function () { zoomStep(-1); };
+  var fitW = $('fitWidthBtn'); if (fitW) fitW.onclick = async function () { fitMode = 'width'; zoomFactor = 1; if (pdfDoc) await renderOriginal(pageNum); };
+  var fitH = $('fitHeightBtn'); if (fitH) fitH.onclick = async function () { fitMode = 'height'; zoomFactor = 1; if (pdfDoc) await renderOriginal(pageNum); };
   var fsBtn = $('fullscreenBtn'); if (fsBtn) { fsBtn.onclick = toggleFullscreen; fsBtn.setAttribute('aria-pressed', 'false'); }
   ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(function (ev) { document.addEventListener(ev, onFullscreenChange); });
   // Comfort presets — one tap sets font / line height / margins /
@@ -1164,6 +1313,17 @@ document.addEventListener('DOMContentLoaded', function () {
   var st = $('soundToggle'); if (st) st.addEventListener('change', function () { prefs.sound = st.checked; S.savePrefs(prefs); });
   // Panels
   var tocBtn = $('tocBtn'); if (tocBtn) tocBtn.onclick = function () { openPanel('tocPanel'); };
+  // FIX AGENT G: thumbnails are hidden by default while reading (the
+  // strip costs ~120px of book height) and come back on demand. The
+  // strip only exists in Original mode, so turning it on switches
+  // there; leaving Original hides it again (see setMode).
+  var thBtn = $('thumbsToggleBtn');
+  if (thBtn) thBtn.onclick = function () {
+    var shell = $('readerShell'); if (!shell) return;
+    var on = shell.classList.toggle('show-thumbs');
+    thBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (on) setMode('original');
+  };
   var searchBtn = $('searchBtn'); if (searchBtn) searchBtn.onclick = function () { openPanel('searchPanel'); var i = $('searchInput'); if (i) i.focus(); };
   var notesBtn = $('notesBtn'); if (notesBtn) notesBtn.onclick = function () { renderSideLists(); openPanel('notesPanel'); };
   var bmBtn = $('bookmarkBtn'); if (bmBtn) bmBtn.onclick = function () {
@@ -1215,6 +1375,9 @@ document.addEventListener('DOMContentLoaded', function () {
   if (flipStage) {
     flipStage.addEventListener('click', function (e) {
       if (Date.now() - gestureTurnAt < 500) return; // pointer handler already turned
+      // FIX AGENT G: while pinch-zoomed, a tap pans / reveals chrome —
+      // it must not also turn the page.
+      if (flipZoom > 1.05) return;
       var r = flipStage.getBoundingClientRect();
       var x = (e.clientX - r.left) / r.width;
       if (x < 0.35) flipTo(flipTarget(-1), -1);
@@ -1228,10 +1391,146 @@ document.addEventListener('DOMContentLoaded', function () {
   // with a short slide; vertical scrolling is untouched.
   attachPageGestures($('pageWrap'), 0.15, true);
   attachPageGestures($('smartView'), 0.15, false);
+  // ---- Pinch-to-zoom (fix agent G, 2026-12-02) -----------------------
+  // Two-finger pinch + double-tap, one handler per reading surface
+  // (S.attachPinchZoom in reader-shared.js — Touch Events, so the
+  // browser cannot steal the gesture for its own page zoom).
+  // Smart: pinch drives the font size (same A+/A− steps, reflow).
+  // Original: the canvas scales live around the pinch centre (cheap
+  // CSS preview, origin fixed on the first move so it cannot drift)
+  // and re-renders crisp on release; the wrap scrolls, so zoomed
+  // text can always be panned into view. Flipbook: the stage scales
+  // around the pinch centre; snapshots re-render at 1.7x when zoomed
+  // in. Double-tap toggles fit ↔ zoomed, centre only (edge
+  // double-taps still turn pages).
+  if (S.attachPinchZoom) {
+    var smartBase = 18, smartApplied = 18;
+    S.attachPinchZoom($('smartView'), {
+      onPinchStart: function () { smartBase = prefs.fontSize; smartApplied = prefs.fontSize; },
+      onPinch: function (ratio) {
+        if (mode !== 'smart') return;
+        var next = Math.max(14, Math.min(28, Math.round(smartBase * ratio / 2) * 2));
+        if (next !== smartApplied) { smartApplied = next; prefs.fontSize = next; applyPrefs(); if (S.showZoomBadge) S.showZoomBadge('Text ' + next + 'px'); }
+      },
+      onDoubleTap: function (x) {
+        if (mode !== 'smart' || !pdfDoc) return;
+        var v = $('smartView').getBoundingClientRect();
+        if ((x - v.left) / v.width < 0.15 || (x - v.left) / v.width > 0.85) return;
+        prefs.fontSize = prefs.fontSize < 21 ? 22 : 18;
+        applyPrefs();
+        if (S.showZoomBadge) S.showZoomBadge('Text ' + prefs.fontSize + 'px');
+      }
+    });
+    var origBase = 1, origCentre = null, origScroll = null, origScale = 1, origOriginSet = false;
+    S.attachPinchZoom($('pageWrap'), {
+      onPinchStart: function () {
+        origBase = zoomFactor; origScale = scale; origOriginSet = false; origCentre = null;
+        var w = $('pageWrap');
+        origScroll = w ? { l: w.scrollLeft, t: w.scrollTop } : { l: 0, t: 0 };
+      },
+      onPinch: function (ratio, prev, c) {
+        if (mode !== 'original' || !pdfDoc || !c) return;
+        origCentre = c;
+        var f = Math.max(1, Math.min(2.5, origBase * ratio));
+        var cv = canvas;
+        if (!cv) return;
+        // Origin from the still-untransformed rect on the first move
+        // only — recomputing it every move would chase the transform.
+        if (!origOriginSet) {
+          var r0 = cv.getBoundingClientRect();
+          if (r0.width) {
+            cv.style.transformOrigin = ((c.x - r0.left) / r0.width * 100) + '% ' + ((c.y - r0.top) / r0.height * 100) + '%';
+            origOriginSet = true;
+          }
+        }
+        cv.style.transform = 'scale(' + (f / zoomFactor) + ')';
+      },
+      onPinchEnd: function (ratio) {
+        if (mode !== 'original' || !pdfDoc) return;
+        var w = $('pageWrap');
+        var before = zoomFactor;
+        zoomFactor = Math.max(1, Math.min(2.5, origBase * ratio));
+        if (zoomFactor === before) { if (canvas) canvas.style.transform = ''; return; }
+        renderOriginal(pageNum).then(function () {
+          // Keep the pinch point under the fingers after the crisp
+          // re-render (scroll so the centre stays put).
+          if (w && origCentre && origScale > 0) {
+            var r = w.getBoundingClientRect();
+            var px = origCentre.x - r.left, py = origCentre.y - r.top;
+            var k = scale / origScale;
+            w.scrollLeft = (origScroll.l + px) * k - px;
+            w.scrollTop = (origScroll.t + py) * k - py;
+          }
+          if (S.showZoomBadge) S.showZoomBadge(Math.round(zoomFactor * 100) + '% — drag to pan');
+        }).catch(function () {});
+      },
+      onDoubleTap: function (x) {
+        if (mode !== 'original' || !pdfDoc) return;
+        var w = $('pageWrap'); if (!w) return;
+        var r = w.getBoundingClientRect();
+        if ((x - r.left) / r.width < 0.15 || (x - r.left) / r.width > 0.85) return;
+        zoomFactor = zoomFactor > 1.05 ? 1 : 1.8;
+        renderOriginal(pageNum).catch(function () {});
+        if (S.showZoomBadge) S.showZoomBadge(zoomFactor > 1 ? 'Zoomed in — drag to pan' : 'Fit to page');
+      }
+    });
+    var flipBase = 1, flipOriginSet = false;
+    S.attachPinchZoom($('flipStage'), {
+      onPinchStart: function () { flipBase = flipZoom; flipOriginSet = false; },
+      onPinch: function (ratio, prev, c) {
+        if (mode !== 'flipbook' || !pdfDoc || !c) return;
+        flipZoom = Math.max(1, Math.min(2.5, flipBase * ratio));
+        var st = $('flipStage');
+        if (st && !flipOriginSet) {
+          // Layout box, not getBoundingClientRect: the stage may
+          // already carry a scale transform from an earlier pinch,
+          // and the transformed rect would put the origin in the
+          // wrong place. offsetLeft/Top are relative to the
+          // (untransformed) reader stage.
+          var stageR = $('readerStage').getBoundingClientRect();
+          var lx = stageR.left + st.offsetLeft, ty = stageR.top + st.offsetTop;
+          if (st.offsetWidth) {
+            st.style.transformOrigin = ((c.x - lx) / st.offsetWidth * 100) + '% ' + ((c.y - ty) / st.offsetHeight * 100) + '%';
+            flipOriginSet = true;
+          }
+        }
+        applyFlipZoom();
+      },
+      onPinchEnd: function () {
+        if (mode !== 'flipbook' || !pdfDoc) return;
+        gestureTurnAt = Date.now(); // swallow the echo click after a pinch
+        if (flipZoom <= 1.05) { flipZoom = 1; flipPanX = 0; flipPanY = 0; applyFlipZoom(); return; }
+        if (flipZoom > 1.4) { flipCanvases = {}; showFlipbook(); }
+        if (S.showZoomBadge) S.showZoomBadge(Math.round(flipZoom * 100) + '% — drag to pan');
+      },
+      onDoubleTap: function (x) {
+        if (mode !== 'flipbook' || !pdfDoc) return;
+        var st = $('flipStage'); if (!st) return;
+        var r = st.getBoundingClientRect();
+        if ((x - r.left) / r.width < 0.35 || (x - r.left) / r.width > 0.65) return;
+        flipZoom = flipZoom > 1.05 ? 1 : 1.8;
+        flipPanX = 0; flipPanY = 0;
+        applyFlipZoom();
+        if (flipZoom > 1.4) { flipCanvases = {}; showFlipbook(); }
+        if (S.showZoomBadge) S.showZoomBadge(flipZoom > 1 ? 'Zoomed in — drag to pan' : 'Fit to page');
+      }
+    });
+  }
+  // Ctrl+wheel (trackpad pinch) over the reading stage: reader zoom.
+  if (S.attachWheelZoom) S.attachWheelZoom($('readerStage'), function (dir) { zoomStep(dir); });
   // Keyboard
   document.addEventListener('keydown', function (e) {
     if (!pdfDoc) return;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+    // FIX AGENT G: Ctrl/Cmd + +/−/0 is READER zoom, not browser zoom
+    // (the inspector's Ctrl+plus zoomed the whole browser, chrome
+    // included). preventDefault stops the browser zoom.
+    if ((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0')) {
+      e.preventDefault();
+      if (e.key === '0') zoomReset();
+      else zoomStep(e.key === '-' ? -1 : 1);
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 's' || e.key === 'c')) { e.preventDefault(); return; }
     if (e.key === 'ArrowRight') { e.preventDefault(); mode === 'flipbook' ? flipTo(flipTarget(1), 1) : goTo(pageNum + 1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); mode === 'flipbook' ? flipTo(flipTarget(-1), -1) : goTo(pageNum - 1); }
