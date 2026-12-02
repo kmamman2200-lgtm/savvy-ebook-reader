@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reader — SAVVY Publications</title>
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+<header>
+  <div class="logo">SAVVY <span>Publications</span> — Reader</div>
+  <nav><a href="index.html">Home</a> <a href="reader.html">Reader</a> <a href="epub.html">EPUB</a></nav>
+</header>
+<main class="container">
+  <div class="notice"><strong>Your book is read in this browser only.</strong> Pages are shown as images — there is no download button and no file link. Copy, right-click save and print are disabled in this viewer. Your name/email watermark appears on each page. This deters casual sharing; it does not stop screenshots.</div>
+  <div class="card">
+    <h2 id="bookTitle">No book loaded yet</h2>
+    <p class="muted">Upload a PDF on the <a href="index.html#upload">home page</a>, or choose a file here. The file stays in your browser.</p>
+    <p><input type="file" id="pdfFile2" accept="application/pdf"></p>
+    <div class="toolbar">
+      <button id="prevBtn">← Previous</button>
+      <span id="pageInfo">Page — of —</span>
+      <button id="nextBtn">Next →</button>
+      <button id="zoomOut">Zoom −</button>
+      <button id="zoomIn">Zoom +</button>
+      <button id="themeBtn">🌙 Dark / Light</button>
+      <button id="bookmarkBtn" class="primary">🔖 Bookmark this page</button>
+    </div>
+    <p id="readerStatus" class="muted" style="text-align:center">Choose a PDF to start reading. Your last page is saved automatically and you will resume there next time.</p>
+    <div class="page-wrap" id="pageWrap">
+      <canvas id="pdfCanvas"></canvas>
+      <div class="watermark"><span id="watermarkText">SAVVY Publications</span></div>
+    </div>
+  </div>
+</main>
+<footer>SAVVY Publications — Reader • Pages are rendered as canvas images, not a downloadable file.</footer>
+<script src="reader.js"></script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
+</body>
+</html>
