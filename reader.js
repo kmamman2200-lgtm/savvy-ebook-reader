@@ -23,6 +23,18 @@ var outline = [];
 var textCache = {};      // page number -> extracted text
 var thumbDone = {};
 var flipBusy = false, flipCanvases = {}; // page -> offscreen canvas snapshot
+// FIX AGENT H (2026-12-02): a turn pressed mid-turn was silently
+// dropped by the flipBusy guard — ArrowLeft right after ArrowRight
+// stayed on the same spread (4–5) instead of stepping back to 2–3.
+// The latest direction is queued instead and runs when the turn
+// finishes, recomputed from the new page, so the first ArrowLeft
+// after ArrowRight always steps back one spread.
+var pendingFlipDir = 0;
+function runPendingFlip() {
+  if (!pendingFlipDir) return;
+  var d = pendingFlipDir; pendingFlipDir = 0;
+  if (mode === 'flipbook' && pdfDoc) flipTo(flipTarget(d), d);
+}
 var searchTimer = null;
 var scrubbing = false; // page scrubber is being dragged — updateProgressUI must not fight it
 var gestureTurnAt = 0; // last tap/drag page turn, so the flipbook click handler can ignore the echo click
@@ -560,7 +572,8 @@ async function showFlipbook() {
   updateProgressUI(); saveProgress();
 }
 function flipTo(target, dir) {
-  if (flipBusy || !pdfDoc) return;
+  if (!pdfDoc) return;
+  if (flipBusy) { pendingFlipDir = dir; return; } // FIX AGENT H: queue, never drop (see pendingFlipDir above)
   target = Math.max(1, Math.min(pdfDoc.numPages, target));
   if (target === pageNum && mode === 'flipbook') return;
   var leaf = $('flipLeaf');
@@ -568,6 +581,12 @@ function flipTo(target, dir) {
     pageNum = target;
     await showFlipbook();
     if (prefs.sound) S.playTurnSound();
+  };
+  // The queued turn (if any) runs after this swap lands, so its
+  // target is recomputed from the new page.
+  var finishFlipTurn = function () {
+    flipBusy = false;
+    doSwap().then(runPendingFlip, runPendingFlip);
   };
   if (S.reducedMotion() || !leaf) { doSwap(); return; }
   flipBusy = true;
@@ -602,9 +621,9 @@ function flipTo(target, dir) {
     leaf.addEventListener('animationend', function handler() {
       leaf.removeEventListener('animationend', handler);
       leaf.classList.remove('anim-forward', 'anim-back', 'is-turning');
-      flipBusy = false; doSwap();
+      finishFlipTurn();
     }, { once: true });
-    setTimeout(function () { if (flipBusy) { leaf.classList.remove('anim-forward', 'anim-back', 'is-turning'); flipBusy = false; doSwap(); } }, 1300); // safety (matches the slow .95s turn + settle)
+    setTimeout(function () { if (flipBusy) { leaf.classList.remove('anim-forward', 'anim-back', 'is-turning'); finishFlipTurn(); } }, 1300); // safety (matches the slow .95s turn + settle)
   })();
 }
 
