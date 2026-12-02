@@ -445,9 +445,25 @@ body.dark .shelf-plank{box-shadow:0 12px 18px -8px rgba(0,0,0,.5)}
 
 /* ---------- Phase 06 — Advanced Hybrid Ebook Reader ---------- */
 .reader-page{max-width:1152px}
-.reader-toolbar{position:sticky;top:0;z-index:40;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:12px 14px;box-shadow:var(--shadow);transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease)}
+/* ITEM 5 FIX (2026-12-02): z-index 70, not 40. The site header is
+   sticky top:0 at z-index 50, and the toolbar is also sticky top:0 —
+   so once the reader scrolled, the toolbar slid underneath the header
+   and the header (opaque pine) painted over it: the toolbar "vanished"
+   from screenshots and clicks on Aa/Fullscreen hit the header instead
+   ("covered"). 70 puts the toolbar — and the Aa popover inside its
+   stacking context — above the header, still below the screenshot
+   guard (120), toast (130) and book-open overlay (110). */
+.reader-toolbar{position:sticky;top:0;z-index:70;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:12px 14px;box-shadow:var(--shadow);transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease)}
 .reader-toolbar.auto-hidden{opacity:0;transform:translateY(-8px);pointer-events:none}
 .reader-toolbar:hover,.reader-toolbar:focus-within{opacity:1;transform:none;pointer-events:auto}
+/* ITEM 5 FIX: CSS backstop — while the Aa dialog is open the toolbar
+   can never be visually hidden, even if .auto-hidden is somehow added
+   (the JS timer guard in reader.js/epub.js is the primary defence;
+   this only covers the visual side). The :hover restore above could
+   never fire on its own: pointer-events:none on the hidden bar means
+   the mouse can never hover it, so document-level reveal in JS is the
+   restore path. */
+.reader-toolbar.auto-hidden:has(.settings-popover:not([hidden])){opacity:1;transform:none;pointer-events:auto}
 .toolbar-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}
 .reader-title{margin:0;font-size:1.5rem;flex:1;min-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Toolbar values a visitor must read — 15px semibold, body colour,
@@ -936,8 +952,26 @@ body.dark .collection::after{box-shadow:0 12px 18px -8px rgba(0,0,0,.5)}
    visibility wiring: the viewer + flipbook overlay stay hidden
    until a book opens, and the card hides once it has. */
 .reader-stage:not(.has-book) #epubViewerWrap{display:none}
-.reader-stage:not(.has-book) #view-flipbook{display:none!important}
+/* ITEM 4 FIX: this rule used to be unscoped — `.reader-stage:not(
+   .has-book) #view-flipbook{display:none!important}` — and the PDF
+   stage NEVER got .has-book (reader.js setHasBook only set it on
+   #readerShell), so the PDF flipbook was display:none!important
+   forever: setMode() un-hid it via the hidden attribute, but an
+   author !important rule beats the hidden attribute, so showFlipbook()
+   rendered its pages into an invisible view. Scoped to the EPUB
+   reader (whose stage does get .has-book); the PDF stage now gets
+   .has-book too, as a second defence. */
+.reader-page[data-reader="epub"] .reader-stage:not(.has-book) #view-flipbook{display:none!important}
 .reader-stage.has-book #epubEmpty{display:none}
+/* ITEM 2 FIX: the PDF empty card had NO hide rule at all (only the
+   EPUB rule above existed). Hide it on every book-open hook, plus
+   whenever <main> is not .no-book — setHasBook() also hides it
+   directly via the hidden attribute, so all three must fail at once
+   for the card to survive a book opening. */
+.reader-stage.has-book #pdfEmpty{display:none}
+.reader-shell.has-book #pdfEmpty{display:none}
+.reader-shell.has-book #epubEmpty{display:none}
+.reader-page:not(.no-book) #pdfEmpty,.reader-page:not(.no-book) #epubEmpty{display:none}
 
 /* ============================================================
    SLIM READER TOOLBAR (2026-12-02, renovation) — one sticky
@@ -1114,4 +1148,117 @@ body.dark .empty-drop:hover{background:#1E3A2E}
   .slim-bar{gap:4px}
   .slim-bar .reader-title{font-size:15px}
   .slim-bar .btn-sm{padding:0 10px}
+}
+
+/* ============================================================
+   PREMIUM PAGE MOVEMENT — PDF (2026-12-02, PDF reader only)
+   Floating one-tap page controls + edge chevrons + real page
+   scrubber + edge-tap / swipe-drag support (reader.js
+   attachPageGestures / turnPage). This section only ADDS the
+   floating controls; it does not touch the slim toolbar, the
+   chrome fade, Smart Reading, or any other agent's section.
+   Colours: deep pine bar (#102B24) + ivory text (#F4F7F3, ~15:1)
+   and an amber scrubber/bubble, so AA contrast holds on every
+   theme. All motion is transform/opacity only and is killed
+   under prefers-reduced-motion below.
+   ============================================================ */
+.float-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:55;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;width:min(680px,calc(100vw - 16px));box-sizing:border-box;padding:8px 12px;background:#102B24;color:#F4F7F3;border:1px solid #2C4237;border-radius:999px;box-shadow:0 8px 24px rgba(10,31,25,.35)}
+.float-nav-btn{min-height:44px;min-width:44px;padding:6px 12px;border-radius:999px;border:1px solid rgba(244,247,243,.35);background:transparent;color:#F4F7F3;font:inherit;font-weight:700;cursor:pointer}
+.float-nav-btn:hover{background:rgba(244,247,243,.14)}
+.float-nav-btn:focus-visible{outline:3px solid #E9C46A;outline-offset:2px}
+.float-pill{font-weight:700;font-size:15px;white-space:nowrap}
+.float-scrub-wrap{position:relative;flex:1 1 160px;min-width:140px;display:flex;align-items:center}
+.float-scrub-wrap #pageScrub{width:100%;accent-color:#E9C46A;min-height:32px;cursor:pointer}
+.float-bubble{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);background:#102B24;color:#F4F7F3;border:1px solid #E9C46A;border-radius:8px;padding:2px 8px;font-size:13px;font-weight:700;white-space:nowrap;pointer-events:none}
+.float-goto{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;white-space:nowrap}
+.float-goto input{width:64px;min-height:44px;border-radius:8px;border:1px solid #2C4237;padding:4px 8px;font:inherit;background:#FCFBF7;color:#202522}
+/* Transparent edge icons (refined 2026-12-02): light translucent
+   chevrons hugging the page edges, never covering the text. Default
+   state is clearly visible but light; after ~3.5s without pointer
+   interaction reader.js adds .chev-idle and they fade to
+   near-invisible (opacity .1, still tappable); any hover, touch,
+   pointer move near the edge, key press or keyboard focus wakes them
+   again. Hover/focus floats them up to full visibility with a soft
+   shadow; press gives instant feedback. Transform/opacity only, so
+   there is no layout shift. The solid-pine hover/focus/active state
+   keeps ivory-on-pine at ~15:1 (AA). */
+.float-chevron{position:fixed;top:50%;transform:translateY(-50%);z-index:45;width:44px;height:72px;border-radius:12px;border:1px solid rgba(244,247,243,.28);background:rgba(16,43,36,.38);color:#F4F7F3;font-size:30px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:.55;text-shadow:0 1px 4px rgba(10,31,25,.6);transition:opacity 400ms var(--ease),transform 400ms var(--ease),background-color 400ms var(--ease),box-shadow 400ms var(--ease);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.float-chevron.chev-idle{opacity:.1}
+.float-chevron:hover,.float-chevron:focus-visible,.float-chevron.chev-idle:hover,.float-chevron.chev-idle:focus-visible{opacity:.92;background:#102B24;border-color:rgba(244,247,243,.5);box-shadow:0 6px 18px rgba(10,31,25,.45);transform:translateY(calc(-50% - 2px))}
+.float-chevron:focus-visible{outline:3px solid #E9C46A;outline-offset:2px}
+.float-chevron:active{opacity:1;background:#102B24;transform:translateY(-50%) scale(.94);box-shadow:0 2px 8px rgba(10,31,25,.5);transition-duration:60ms}
+.float-chevron-left{left:6px}
+.float-chevron-right{right:6px}
+/* No book open yet: no floating controls — the empty state stays clean. */
+.reader-page.no-book .float-nav,.reader-page.no-book .float-chevron{display:none}
+/* Drag gestures need horizontal pointer moves delivered, while
+   vertical scrolling stays with the browser. */
+.smart-view,.page-wrap,.flip-stage{touch-action:pan-y}
+/* Short slide while dragging (reader.js sets the transform inline);
+   the snap-back animates when the inline transform is cleared. */
+.smart-view,.page-wrap,.flip-stage{transition:transform 200ms var(--ease)}
+@media(max-width:760px){
+  /* Sit above the fixed mobile bottom nav (56px + safe area). */
+  .float-nav{bottom:calc(72px + env(safe-area-inset-bottom,0px));border-radius:16px}
+}
+@media(max-width:560px){
+  /* Narrow glyph, but the touch target stays 44px wide. */
+  .float-chevron{width:44px;height:60px;font-size:26px}
+  .float-chevron-left{left:4px}
+  .float-chevron-right{right:4px}
+}
+@media (prefers-reduced-motion:reduce){
+  .float-nav,.float-chevron,.smart-view,.page-wrap,.flip-stage{transition:none!important;animation:none!important}
+}
+
+/* ============================================================
+   PREMIUM PAGE MOVEMENT — EPUB (2026-12-02, EPUB reader only)
+   Floating one-tap page controls + transparent edge chevrons +
+   real position scrubber + edge-tap / swipe-drag support
+   (epub.js turnPage / attachEpubGestures / wakeChevrons).
+   This section only ADDS EPUB controls; it reuses the PDF
+   section's shared .float-nav / .float-chevron / .float-bubble
+   classes (same look, same AA contrast, same idle fade) and
+   does not touch the slim toolbar, the chrome fade, Smart
+   Reading, the PDF section, or any other agent's section.
+   EPUB-only pieces here: the scrubber input (#epubScrub — the
+   PDF rule targets #pageScrub only), the "Go to chapter" select
+   and the mode words inside the floating bar, the short
+   turn animation on the reading frame, and the screenshot-guard
+   dismiss button (the guard itself is never weakened: only the
+   blur-trap is fixed — see anti-screenshot.js). All motion is
+   transform/opacity only and is killed under
+   prefers-reduced-motion below; taps keep working there.
+   ============================================================ */
+.float-scrub-wrap #epubScrub{width:100%;accent-color:#E9C46A;min-height:32px;cursor:pointer}
+/* "Go to chapter" select inside the dark floating bar: light field,
+   dark text, 44px target, capped width so long chapter titles wrap
+   the bar instead of overflowing a 360px phone. */
+.float-nav select{max-width:150px;min-height:44px;border-radius:8px;border:1px solid #2C4237;padding:4px 8px;font:inherit;font-size:14px;font-weight:600;background:#FCFBF7;color:#202522;cursor:pointer}
+.float-nav select:focus-visible{outline:3px solid #E9C46A;outline-offset:2px}
+/* Mode words inside the floating bar (Smart / Original / Flipbook).
+   applyPrefs() already toggles .active + aria-pressed on every
+   [data-mode-btn], popover and floating alike. */
+.float-mode{display:flex;gap:6px;flex-wrap:wrap}
+.float-nav [data-mode-btn].active{background:#E9C46A;color:#102B24;border-color:#E9C46A}
+/* Short slide-and-settle on the reading frame while the page turns
+   (epub.js animateViewerTurn). Transform/opacity only. */
+@keyframes epub-turn-next{from{transform:translateX(12px);opacity:.55}to{transform:translateX(0);opacity:1}}
+@keyframes epub-turn-prev{from{transform:translateX(-12px);opacity:.55}to{transform:translateX(0);opacity:1}}
+.epub-viewer-wrap.turn-next{animation:epub-turn-next 180ms var(--ease)}
+.epub-viewer-wrap.turn-prev{animation:epub-turn-prev 180ms var(--ease)}
+/* Screenshot-guard dismiss: the whole overlay is tappable (cursor
+   hints at it) and the button is a clear target. The guard keeps its
+   z-index and colours from the base section above. */
+#screenshotGuard{cursor:pointer}
+#screenshotGuard .guard-dismiss{margin-top:6px;min-height:44px;padding:8px 18px;border-radius:999px;border:1px solid rgba(244,247,243,.5);background:transparent;color:#F4F7F3;font:inherit;font-weight:700;cursor:pointer}
+#screenshotGuard .guard-dismiss:hover{background:rgba(244,247,243,.14)}
+#screenshotGuard .guard-dismiss:focus-visible{outline:3px solid #E9C46A;outline-offset:2px}
+#screenshotGuard .guard-dismiss:active{background:rgba(244,247,243,.28)}
+@media(max-width:560px){
+  /* Long chapter titles must not push the bar off a 360px phone. */
+  .float-nav select{max-width:110px}
+}
+@media (prefers-reduced-motion:reduce){
+  .epub-viewer-wrap.turn-next,.epub-viewer-wrap.turn-prev{animation:none!important}
 }
