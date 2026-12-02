@@ -1,46 +1,54 @@
 /* ============================================================
-   SAVVY Publications — Phase 01 Premium Design System
-   (demo reader site — same tokens as the main platform)
+   SAVVY Publications — NATURE WALLPAPER redesign (2026-12-02)
+   Demo reader site.
 
-   Palette: Deep Forest Emerald #102B24, Rich Emerald #174C3A,
-   Muted Sage #82988A, Warm Ivory #F7F4EC, Paper White #FCFBF7,
-   Ink #202522, Muted Text #777B75, Antique Brass #B49A68,
-   Soft Border #E7E3D9.
+   Direction: COOL + SMART + PROFESSIONAL — Apple Books /
+   Kindle-level polish, generous whitespace, sharp typography,
+   subtle depth, no clutter, no neon, no emoji decoration.
+   Nature wallpaper feel: cool deep pine greens + misty sage +
+   soft stone/ivory, with a delicate leaf-branch motif as a
+   low-contrast wallpaper texture (never noisy behind text)
+   and misty hero imagery at low opacity. Emerald kept as the
+   strategic accent. Brass retired to a hairline accent only.
+
+   Contrast: every text/background pair below is measured to
+   WCAG AA 4.5:1 (see contrast check in the push notes).
    Fonts: Noto Serif Bengali (display / reading) + Noto Sans
    Bengali (UI) — full Latin AND Bangla support, with system
    fallbacks so the site still works offline.
-   Rules: emerald used strategically (primary actions, selected
-   states, nav accents); restrained corners; subtle shadows only;
-   no gradients, no glassmorphism, no emoji decoration.
    ============================================================ */
 :root{
-  /* Colour */
-  --forest:#102B24; --forest-deep:#0B1F19; --forest-light:#1B3A30;
+  /* Colour — cool nature wallpaper */
+  --pine:#0E2A22; --pine-deep:#0A1F19; --pine-mid:#16382E;
   --emerald:#174C3A; --emerald-hover:#123D2F; --emerald-soft:#E3EDE7; --emerald-line:#C4D6CB;
-  --sage:#82988A; --sage-soft:#EAF0EB; --sage-deep:#5F7A68;
-  --bg:#F7F4EC; --surface:#FCFBF7; --surface-warm:#F1ECDF;
-  --text:#202522; --body:#3A3F3B; --muted:#5F6560; /* AA 5.43:1 on ivory; was #777B75 = 3.92:1 */
-  --brass:#B49A68; --brass-deep:#967F52; --brass-soft:#F2EBDC;
-  --border:#E7E3D9; --border-strong:#D5CFC0;
+  --sage:#7FA08F; --sage-soft:#E7EDE7; --sage-deep:#5B7A68; --sage-mist:#A9C6B2;
+  --bg:#F3F5F1; --surface:#FCFDFB; --surface-warm:#EDF1EA; --mist:#EAF0EA;
+  --text:#1B2320; --body:#333D37; --muted:#4C5850; /* measured AA on mist/stone */
+  --brass:#A98F5F; /* hairline accent only, never body text */
+  --border:#DFE4DC; --border-strong:#C9CFC6;
   --danger:#B42318; --danger-soft:#FDECEA; --ok:#276B3F; --ok-soft:#EAF4EC;
-  --warning:#7A653F; --warning-soft:#F2EBDC; --info:#174C3A; --info-soft:#E3EDE7; --accent-text:#174C3A;
+  --warning:#6B5527; --warning-soft:#F2EBDC; --info:#174C3A; --info-soft:#E3EDE7; --accent-text:#174C3A;
+  /* Delicate leaf-branch wallpaper tile (SVG, low contrast by design) */
+  --leaf-tile:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke='%235B7A68' stroke-opacity='0.10' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M28 252 C 60 205, 88 168, 118 128 C 138 102, 158 78, 182 52'/%3E%3Cpath d='M118 128 C 150 132, 178 122, 200 100'/%3E%3C/g%3E%3Cg fill='%235B7A68' fill-opacity='0.055'%3E%3Cpath d='M118 128 C 104 112, 104 96, 118 84 C 130 98, 130 114, 118 128 Z'/%3E%3Cpath d='M88 168 C 72 156, 70 140, 82 128 C 96 140, 98 156, 88 168 Z'/%3E%3Cpath d='M150 96 C 140 80, 142 64, 156 54 C 166 68, 164 84, 150 96 Z'/%3E%3Cpath d='M200 100 C 190 86, 192 72, 204 62 C 214 74, 214 88, 200 100 Z'/%3E%3Cpath d='M60 205 C 46 193, 44 177, 56 166 C 70 178, 72 194, 60 205 Z'/%3E%3Cpath d='M182 52 C 172 38, 174 24, 186 14 C 196 26, 196 40, 182 52 Z'/%3E%3C/g%3E%3C/svg%3E");
+  /* Stronger leaf tile for dark hero surfaces */
+  --leaf-tile-hero:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 260 260'%3E%3Cg fill='none' stroke='%23A9C6B2' stroke-opacity='0.16' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M28 252 C 60 205, 88 168, 118 128 C 138 102, 158 78, 182 52'/%3E%3Cpath d='M118 128 C 150 132, 178 122, 200 100'/%3E%3C/g%3E%3Cg fill='%23A9C6B2' fill-opacity='0.09'%3E%3Cpath d='M118 128 C 104 112, 104 96, 118 84 C 130 98, 130 114, 118 128 Z'/%3E%3Cpath d='M88 168 C 72 156, 70 140, 82 128 C 96 140, 98 156, 88 168 Z'/%3E%3Cpath d='M150 96 C 140 80, 142 64, 156 54 C 166 68, 164 84, 150 96 Z'/%3E%3Cpath d='M200 100 C 190 86, 192 72, 204 62 C 214 74, 214 88, 200 100 Z'/%3E%3Cpath d='M60 205 C 46 193, 44 177, 56 166 C 70 178, 72 194, 60 205 Z'/%3E%3Cpath d='M182 52 C 172 38, 174 24, 186 14 C 196 26, 196 40, 182 52 Z'/%3E%3C/g%3E%3C/svg%3E");
   /* Type */
   --font-display:"Noto Serif Bengali",Georgia,"Times New Roman",serif;
   --font-ui:"Noto Sans Bengali","Hind Siliguri",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
   /* Spacing scale (4px base) */
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:64px;
-  /* Shape + elevation (restrained) */
-  --r-sm:2px; --r-md:4px; --r-lg:6px; --r-xl:8px;
-  --shadow-sm:0 1px 2px rgba(16,43,36,.06);
-  --shadow:0 2px 8px rgba(16,43,36,.08);
-  --shadow-lg:0 12px 32px rgba(16,43,36,.12);
+  /* Shape + elevation (restrained, soft depth) */
+  --r-sm:2px; --r-md:6px; --r-lg:10px; --r-xl:14px;
+  --shadow-sm:0 1px 2px rgba(14,42,34,.06);
+  --shadow:0 2px 10px rgba(14,42,34,.08);
+  --shadow-lg:0 16px 40px rgba(14,42,34,.14);
   /* Motion */
   --ease:cubic-bezier(.2,.6,.2,1);
   --dur:250ms;
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;font-family:var(--font-ui);background:var(--bg);color:var(--text);line-height:1.6;-webkit-font-smoothing:antialiased}
+body{margin:0;font-family:var(--font-ui);background-color:var(--bg);background-image:var(--leaf-tile);background-size:300px 300px;background-attachment:scroll;color:var(--text);line-height:1.6;-webkit-font-smoothing:antialiased}
 h1,h2,h3{font-family:var(--font-display);line-height:1.2;color:var(--text);letter-spacing:-.01em}
 h1{font-size:clamp(2rem,4vw,2.75rem)} h2{font-size:clamp(1.5rem,3vw,2rem)} h3{font-size:clamp(1.25rem,2.5vw,1.5rem)}
 a{color:var(--emerald);text-decoration:none}
@@ -48,34 +56,40 @@ a:hover{text-decoration:underline}
 :focus-visible{outline:2px solid var(--emerald);outline-offset:2px;border-radius:2px}
 :focus-visible{outline:2px solid var(--emerald);outline-offset:2px;border-radius:2px}
 
-/* ---------- Header (sticky, forest) ---------- */
-header{position:sticky;top:0;z-index:50;background:var(--forest);color:#F7F4EC;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-bottom:2px solid var(--brass)}
-.logo{font-family:var(--font-display);font-size:24px;font-weight:800;letter-spacing:-.01em;color:#F7F4EC}
-.logo span{color:var(--brass)}
-.logo small{display:block;font-family:var(--font-ui);font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#B9C4B5}
-nav a{color:#F7F4EC;margin-left:18px;font-weight:600;font-size:15px}
-nav a:hover{color:var(--brass);text-decoration:none}
-nav a[aria-current="page"]{color:var(--brass);box-shadow:inset 0 -2px 0 var(--brass)}
+/* ---------- Header (sticky, deep pine + leaf wallpaper) ---------- */
+header{position:sticky;top:0;z-index:50;background-color:var(--pine);background-image:var(--leaf-tile-hero);background-size:320px 320px;color:#F4F7F3;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-bottom:1px solid rgba(169,198,178,.35)}
+.logo{font-family:var(--font-display);font-size:24px;font-weight:800;letter-spacing:-.01em;color:#F4F7F3}
+.logo span{color:var(--sage-mist)}
+.logo small{display:block;font-family:var(--font-ui);font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#A9C6B2}
+nav a{color:#F4F7F3;margin-left:18px;font-weight:600;font-size:15px}
+nav a:hover{color:var(--sage-mist);text-decoration:none}
+nav a[aria-current="page"]{color:var(--sage-mist);box-shadow:inset 0 -2px 0 var(--sage-mist)}
 .container{max-width:1152px;margin:0 auto;padding:20px}
 
-/* ---------- Hero ---------- */
-.hero{position:relative;background:var(--forest);color:#F7F4EC;border-radius:var(--r-xl);padding:var(--s7) var(--s6);margin:20px 0;box-shadow:var(--shadow-lg)}
-.hero .eyebrow{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--forest);background:var(--brass);border-radius:999px;padding:6px 14px;margin-bottom:14px}
-.hero h1{margin:0 0 8px;font-size:clamp(2rem,4vw,2.75rem);color:#F7F4EC}
-.hero p{margin:8px 0;color:#D8DDD3;max-width:560px;font-size:17px}
+/* ---------- Hero — misty forest canopy ---------- */
+.hero{position:relative;overflow:hidden;background-color:var(--pine);background-image:linear-gradient(155deg,rgba(10,31,25,.55) 0%,rgba(14,42,34,0) 55%),linear-gradient(200deg,#0E2A22 0%,#14352C 55%,#1B4536 100%),var(--leaf-tile-hero);background-size:auto,auto,340px 340px;color:#F4F7F3;border-radius:var(--r-xl);padding:var(--s7) var(--s6);margin:20px 0;box-shadow:var(--shadow-lg)}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,transparent,var(--sage-mist) 50%,transparent);opacity:.55;pointer-events:none}
+/* Nature-wallpaper hero variant: soft sage hairline frame around the canopy */
+.nature-hero{box-shadow:var(--shadow-lg),inset 0 0 0 1px rgba(169,198,178,.18)}
+.hero .eyebrow{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#DCE7DC;background:rgba(244,247,243,.12);border:1px solid rgba(244,247,243,.35);border-radius:999px;padding:6px 14px;margin-bottom:14px}
+.hero h1{margin:0 0 8px;font-size:clamp(2rem,4vw,2.75rem);color:#F4F7F3}
+.hero p{margin:8px 0;color:#C7D2C9;max-width:560px;font-size:17px}
 .hero .hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
-.hero .hero-note{margin-top:16px;font-size:14px;color:#A8B0A6}
+.hero .hero-note{margin-top:16px;font-size:14px;color:#A9C6B2}
+/* Decorative leaf sprig in the hero corner (aria-hidden in HTML) */
+.leaf-sprig{position:absolute;top:-14px;right:6px;width:220px;height:220px;opacity:.5;pointer-events:none}
+.leaf-sprig svg{width:100%;height:100%;display:block}
 
 /* ---------- Buttons ---------- */
 .btn{display:inline-block;background:var(--emerald);color:#fff;padding:12px 22px;border-radius:var(--r-md);font-weight:600;border:0;cursor:pointer;font-size:16px;font-family:var(--font-ui);transition:background var(--dur) var(--ease),transform 150ms var(--ease),box-shadow var(--dur) var(--ease);box-shadow:var(--shadow-sm);text-decoration:none;min-height:44px}
 .btn:hover{background:var(--emerald-hover);transform:translateY(-1px);box-shadow:var(--shadow);text-decoration:none}
 .btn:active{transform:translateY(0)}
-.btn.gold{background:var(--brass);color:var(--forest)}
-.btn.gold:hover{background:var(--brass-deep);color:#fff}
+.btn.gold{background:#E7EFE6;color:var(--pine)}
+.btn.gold:hover{background:#D8E5D5;color:var(--pine)}
 .btn.secondary{background:var(--surface);color:var(--text);border:1px solid var(--border-strong)}
 .btn.secondary:hover{background:var(--surface-warm)}
-.btn.ghost{background:transparent;border:1px solid rgba(247,244,236,.7);color:#F7F4EC;box-shadow:none}
-.btn.ghost:hover{background:rgba(247,244,236,.1)}
+.btn.ghost{background:transparent;border:1px solid rgba(244,247,243,.7);color:#F4F7F3;box-shadow:none}
+.btn.ghost:hover{background:rgba(244,247,243,.1)}
 .btn.danger{background:var(--danger)}
 
 /* ---------- Cards, grid, books ---------- */
@@ -83,16 +97,16 @@ nav a[aria-current="page"]{color:var(--brass);box-shadow:inset 0 -2px 0 var(--br
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
 .book{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow-sm);transition:transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease);animation:fadeUp 350ms var(--ease) both}
 .book:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
-.book-cover{height:190px;background:var(--forest);color:#F7F4EC;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;font-family:var(--font-display);font-size:22px;font-weight:700;position:relative;border-bottom:3px solid var(--brass)}
+.book-cover{height:190px;background-color:var(--pine);background-image:linear-gradient(160deg,rgba(169,198,178,.16),rgba(14,42,34,0) 60%),var(--leaf-tile-hero);background-size:auto,300px 300px;color:#F4F7F3;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;font-family:var(--font-display);font-size:22px;font-weight:700;position:relative;border-bottom:3px solid var(--sage-deep)}
 .book-cover::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:rgba(0,0,0,.28);box-shadow:inset -1px 0 0 rgba(255,255,255,.14)} /* book spine */
 .book-cover::after{content:"SAVVY";position:absolute;bottom:10px;right:12px;font-family:var(--font-ui);font-size:13px;font-weight:700;letter-spacing:.14em;opacity:.75}
-.book-cover.two{background:var(--forest-light)}
+.book-cover.two{background-color:var(--pine-mid);background-image:linear-gradient(160deg,rgba(169,198,178,.20),rgba(22,56,46,0) 60%),var(--leaf-tile-hero);background-size:auto,300px 300px}
 .book-body{padding:18px}.book-body h3{margin:0 0 6px}
 .book-body .btn{margin-top:10px}
 .muted{color:var(--muted);font-size:14px}
-.notice{background:var(--brass-soft);border:1px solid var(--brass);border-radius:var(--r-md);padding:14px 16px;margin:14px 0}
+.notice{background:var(--mist);border:1px solid var(--sage-deep);border-radius:var(--r-md);padding:14px 16px;margin:14px 0}
 .warning{background:var(--danger-soft);border:1px solid var(--danger);border-radius:var(--r-md);padding:14px 16px;margin:14px 0}
-.upload{border:2px dashed var(--emerald);border-radius:var(--r-lg);padding:24px;text-align:center;background:var(--emerald-soft)}
+.upload{border:2px dashed var(--sage-deep);border-radius:var(--r-lg);padding:24px;text-align:center;background:var(--mist)}
 input[type=file]{margin:12px 0}
 input[type=text],input[type=email]{width:100%;padding:11px 12px;border:1px solid var(--border-strong);border-radius:var(--r-md);margin:6px 0;font-size:16px;font-family:var(--font-ui);background:var(--surface);color:var(--text)}
 input[type=text]:focus,input[type=email]:focus{border-color:var(--emerald);outline:2px solid var(--emerald-soft);box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--emerald)}
@@ -111,7 +125,7 @@ footer strong{color:var(--text)}
 .watermark{position:absolute;inset:0;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .watermark span{transform:rotate(-30deg);font-size:22px;font-weight:800;color:rgba(0,0,0,.10);white-space:nowrap}
 /* Anti-screenshot guard overlay: covers the whole page when shown */
-#screenshotGuard{position:fixed;inset:0;z-index:120;background:#14201B;color:#F7F4EC;display:none;align-items:center;justify-content:center;text-align:center;padding:24px}
+#screenshotGuard{position:fixed;inset:0;z-index:120;background:#0A1F19;color:#F4F7F3;display:none;align-items:center;justify-content:center;text-align:center;padding:24px}
 #screenshotGuard.on{display:flex}
 #screenshotGuard .guard-box{max-width:420px}
 #screenshotGuard .guard-title{font-size:26px;font-weight:800;margin-bottom:12px;font-family:var(--font-display)}
@@ -121,44 +135,44 @@ footer strong{color:var(--text)}
 .watermark-tiles{position:absolute;inset:0;pointer-events:none;overflow:hidden;display:flex;flex-wrap:wrap;align-content:space-around;justify-content:space-around}
 .watermark-tiles span{transform:rotate(-30deg);font-size:15px;font-weight:800;color:rgba(0,0,0,.10);white-space:nowrap;margin:18px 10px}
 
-/* ---------- Dark mode: deep charcoal-green, never pure black ---------- */
-body.dark{background:#14201B;color:#EDEBE2}
-body.dark h1,body.dark h2,body.dark h3{color:#EDEBE2}
-body.dark .card,body.dark .book,body.dark .toolbar button{background:#1B2A23;color:#EDEBE2;border-color:#2E4036}
-body.dark .toolbar button:hover{background:#22382E}
+/* ---------- Dark mode: cool misty night forest, never pure black ---------- */
+body.dark{background-color:#0D1F19;background-image:var(--leaf-tile-hero);background-size:320px 320px;color:#E8EDE7}
+body.dark h1,body.dark h2,body.dark h3{color:#E8EDE7}
+body.dark .card,body.dark .book,body.dark .toolbar button{background:#152A22;color:#E8EDE7;border-color:#2C4237}
+body.dark .toolbar button:hover{background:#1E3A2E}
 body.dark .toolbar button.primary{background:#3E7A5E;border-color:#3E7A5E}
-body.dark .muted{color:#A8B0A6}
-body.dark .upload{background:#22382E;border-color:#3E7A5E}
-body.dark input[type=text],body.dark input[type=email]{background:#1E2F27;color:#EDEBE2;border-color:#3D5245}
-body.dark .notice{background:#2C2A1E;border-color:#C4A97A;color:#F2EBDC}
+body.dark .muted{color:#A9B8AC}
+body.dark .upload{background:#1E3A2E;border-color:#3E7A5E}
+body.dark input[type=text],body.dark input[type=email]{background:#132820;color:#E8EDE7;border-color:#3D5245}
+body.dark .notice{background:#1E2E24;border-color:#5B7A68;color:#E8EDE7}
 body.dark .warning{background:#3A1F1C;border-color:#F97066;color:#FDECEA}
-body.dark footer{border-color:#2E4036}
+body.dark footer{border-color:#2C4237}
 body.dark .book-body .btn{color:#fff}
-body.dark .btn.gold{color:#102B24}
-body.dark .step,body.dark .why-card,body.dark .cat-chip{background:#1B2A23;border-color:#2E4036;color:#EDEBE2}
+body.dark .btn.gold{background:#D8E5D5;color:#0E2A22}
+body.dark .step,body.dark .why-card,body.dark .cat-chip{background:#152A22;border-color:#2C4237;color:#E8EDE7}
 body.dark .cat-chip.active{background:#3E7A5E;border-color:#3E7A5E}
-body.dark .format-badge.small{background:#22382E;color:#EDEBE2;border-color:#2E4036}
+body.dark .format-badge.small{background:#1E3A2E;color:#E8EDE7;border-color:#2C4237}
 body.dark .format-badge.small.free{background:#1D3325;border-color:#276B3F;color:#6FCF97}
 body.dark a{color:#7FB89B}
 /* Phase 12 — reader chrome follows dark mode too (the toolbar, mode
    switch, settings inputs, progress track, thumbnails and flipbook
    frame used to stay light while the reading area went dark). */
-body.dark .reader-toolbar{background:#1B2A23;color:#EDEBE2;border-color:#2E4036}
-body.dark .reader-title{color:#EDEBE2}
+body.dark .reader-toolbar{background:#152A22;color:#E8EDE7;border-color:#2C4237}
+body.dark .reader-title{color:#E8EDE7}
 body.dark .mode-switch{border-color:#3D5245}
-body.dark .mode-switch button{background:#1B2A23;color:#EDEBE2}
+body.dark .mode-switch button{background:#152A22;color:#E8EDE7}
 body.dark .mode-switch button+button{border-color:#3D5245}
 body.dark .mode-switch button.active{background:#3E7A5E;color:#fff}
-body.dark .settings-row select,body.dark .settings-row input[type=number]{background:#1E2F27;color:#EDEBE2;border-color:#3D5245}
-body.dark .progress-wrap{background:#2E4036}
+body.dark .settings-row select,body.dark .settings-row input[type=number]{background:#132820;color:#E8EDE7;border-color:#3D5245}
+body.dark .progress-wrap{background:#2C4237}
 body.dark .progress-bar{background:#3E7A5E}
-body.dark .thumb{background:#1B2A23;border-color:#2E4036}
+body.dark .thumb{background:#152A22;border-color:#2C4237}
 body.dark .thumb.current{border-color:#3E7A5E}
-body.dark .flip-stage{background:#1B2A23;border-color:#2E4036}
-body.dark .epub-viewer-wrap{background:#1B2A23;border-color:#2E4036}
-body.dark .reader-panel{background:#1B2A23;color:#EDEBE2;border-color:#2E4036}
-body.dark .reader-panel h3{color:#EDEBE2}
-body.dark .result-list li{border-color:#2E4036}
+body.dark .flip-stage{background:#152A22;border-color:#2C4237}
+body.dark .epub-viewer-wrap{background:#152A22;border-color:#2C4237}
+body.dark .reader-panel{background:#152A22;color:#E8EDE7;border-color:#2C4237}
+body.dark .reader-panel h3{color:#E8EDE7}
+body.dark .result-list li{border-color:#2C4237}
 
 /* ---------- Motion ---------- */
 @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
@@ -177,23 +191,24 @@ body.dark .result-list li{border-color:#2E4036}
   nav a{margin-left:10px;font-size:14px}
   .container{padding:14px}
   .book-cover{height:160px}
+  .leaf-sprig{width:150px;height:150px;opacity:.35}
 }
 /* ---------- Part 2 — Home page redesign (all formats) ---------- */
 .format-badges{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 4px}
-.format-badge{display:inline-block;background:rgba(247,244,236,.14);border:1px solid rgba(247,244,236,.45);color:#F7F4EC;font-weight:600;font-size:14px;padding:7px 14px;border-radius:999px}
+.format-badge{display:inline-block;background:rgba(244,247,243,.14);border:1px solid rgba(244,247,243,.45);color:#F4F7F3;font-weight:600;font-size:14px;padding:7px 14px;border-radius:999px}
 .format-badge.small{background:var(--emerald-soft);border-color:var(--border);color:var(--emerald);margin:0 6px 6px 0}
 .format-badge.small.free{background:var(--ok-soft);border-color:#A7D9B4;color:var(--ok)}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:12px 0 8px}
 .step{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s5);box-shadow:var(--shadow-sm);animation:fadeUp 350ms var(--ease) both}
 .step:nth-child(2){animation-delay:.07s}
 .step:nth-child(3){animation-delay:.14s}
-.step-num{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--brass);color:var(--forest);font-family:var(--font-display);font-size:20px;font-weight:800;margin-bottom:10px}
+.step-num{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--emerald);color:#fff;font-family:var(--font-display);font-size:20px;font-weight:800;margin-bottom:10px}
 .step h3{margin:0 0 6px}
 .cat-row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 6px}
 .cat-chip{padding:9px 18px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface);font-weight:600;cursor:pointer;font-family:var(--font-ui);font-size:15px;color:var(--text);transition:background var(--dur) var(--ease)}
 .cat-chip:hover{background:var(--emerald-soft)}
 .cat-chip.active{background:var(--emerald);border-color:var(--emerald);color:#fff}
-.featured-grid .book.featured{border:2px solid var(--brass)}
+.featured-grid .book.featured{border:2px solid var(--emerald)}
 .dark-ghost{border-color:var(--emerald);color:var(--emerald)}
 .dark-ghost:hover{background:var(--emerald-soft);text-decoration:none}
 .why-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:12px 0}
@@ -232,9 +247,9 @@ body.dark .result-list li{border-color:#2E4036}
 .hl-dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:middle}
 .reader-stage{margin:16px 0;position:relative}
 .reader-stage[data-theme="sepia"]{background:#F5EEDD}
-.reader-stage[data-theme="dark"]{background:#14201B}
-.reader-stage[data-theme="paper"]{background:#F7F4EC}
-.reader-stage[data-theme="light"]{background:#FCFBF7}
+.reader-stage[data-theme="dark"]{background:#0D1F19}
+.reader-stage[data-theme="paper"]{background:#F3F5F1}
+.reader-stage[data-theme="light"]{background:#FCFDFB}
 .smart-view{max-width:680px;margin:0 auto;padding:var(--reader-margin,24px);background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--shadow-sm);height:72vh;overflow-y:auto;font-family:"Noto Serif Bengali",Georgia,serif;overflow-wrap:break-word;word-break:normal}
 .smart-view.font-sans{font-family:"Noto Sans Bengali",system-ui,sans-serif}
 .smart-view p{margin:0 0 var(--reader-para,12px)}
@@ -242,7 +257,7 @@ body.dark .result-list li{border-color:#2E4036}
 .smart-view .smart-page-no{text-align:center;color:var(--muted);font-size:.85em;margin-top:24px}
 .smart-view .smart-loading{color:var(--muted)}
 .reader-stage[data-theme="sepia"] .smart-view{background:#F5EEDD;color:#433422}
-.reader-stage[data-theme="dark"] .smart-view{background:#1B2A23;color:#EDEBE2;border-color:#2E4036}
+.reader-stage[data-theme="dark"] .smart-view{background:#152A22;color:#E8EDE7;border-color:#2C4237}
 .smart-note{max-width:680px;margin:10px auto 0}
 .thumb-strip-wrap{margin:16px 0}
 .thumb-strip{display:flex;gap:8px;overflow-x:auto;padding:6px 2px}
