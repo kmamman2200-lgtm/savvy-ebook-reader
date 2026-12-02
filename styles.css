@@ -81,9 +81,14 @@ header{position:sticky;top:0;z-index:50;background-color:var(--pine);color:#F4F7
 .logo{font-family:var(--font-display);font-size:24px;font-weight:800;letter-spacing:-.01em;color:#F4F7F3}
 .logo span{color:var(--sage-mist)}
 .logo small{display:block;font-family:var(--font-ui);font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#A9C6B2}
-nav a{color:#F4F7F3;margin-left:18px;font-weight:600;font-size:15px}
+nav a{color:#F4F7F3;margin-left:18px;font-weight:600;font-size:15px;position:relative;padding-bottom:2px}
 nav a:hover{color:var(--sage-mist);text-decoration:none}
-nav a[aria-current="page"]{color:var(--sage-mist);box-shadow:inset 0 -2px 0 var(--sage-mist)}
+/* Animated underline: 2px sage rule growing left → right on hover and
+   focus (transform only, 200ms). Current page keeps it fully drawn. */
+nav a::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:2px;background:var(--sage-mist);transform:scaleX(0);transform-origin:left center;transition:transform 200ms var(--ease)}
+nav a:hover::after,nav a:focus-visible::after{transform:scaleX(1)}
+nav a[aria-current="page"]{color:var(--sage-mist);box-shadow:none}
+nav a[aria-current="page"]::after{transform:scaleX(1)}
 .container{max-width:1152px;margin:0 auto;padding:20px}
 
 /* ---------- Hero v2 — split hero: solid pine copy panel (the one
@@ -128,11 +133,17 @@ nav a[aria-current="page"]{color:var(--sage-mist);box-shadow:inset 0 -2px 0 var(
 @keyframes mistDrift{from{transform:translateX(-3%);opacity:.75}to{transform:translateX(3%);opacity:1}}
 /* ---------- Nature strip — the three v2 photos, quiet captions ---------- */
 .nature-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin:8px 0 4px}
-.nature-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow-sm);animation:fadeUp 350ms var(--ease) both}
+.nature-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow-sm);animation:fadeUp 350ms var(--ease) backwards;transition:transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
 .nature-card:nth-child(2){animation-delay:.08s}
 .nature-card:nth-child(3){animation-delay:.16s}
 .nature-card figure{margin:0;overflow:hidden}
-.nature-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.nature-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;transition:transform 300ms var(--ease)}
+/* Quiet image zoom inside a hovering card (transform only, 300ms) —
+   the photo eases to 1.04 while the card itself lifts 2px. */
+@media (hover:hover){
+  .nature-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+  .nature-card:hover img{transform:scale(1.04)}
+}
 .nature-card figcaption{padding:16px 18px;border-top:3px solid var(--amber)}
 .nature-card figcaption strong{display:block;font-family:var(--font-display);font-size:18px;margin-bottom:2px}
 .nature-card figcaption span{font-size:14px;color:var(--muted)}
@@ -238,9 +249,9 @@ body.dark .welcome-banner{background:#16242B;border-color:#2C4552}
 body.dark .welcome-title{color:#E8EDE6}
 
 /* ---------- Cards, grid, books ---------- */
-.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s5);margin:16px 0;box-shadow:var(--shadow-sm);animation:fadeUp 350ms var(--ease) both}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s5);margin:16px 0;box-shadow:var(--shadow-sm);animation:fadeUp 350ms var(--ease) backwards}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
-.book{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow-sm);transition:transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease);animation:fadeUp 350ms var(--ease) both}
+.book{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow-sm);transition:transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease);animation:fadeUp 350ms var(--ease) backwards}
 .book:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
 .book-cover{height:190px;background-color:var(--pine);background-image:linear-gradient(180deg,rgba(14,42,34,.02) 30%,rgba(14,42,34,.78) 100%),var(--img-dawn);background-size:cover,cover;background-position:center,center;color:#F4F7F3;display:flex;align-items:flex-end;justify-content:flex-start;text-align:left;padding:20px;font-family:var(--font-display);font-size:22px;font-weight:700;position:relative;border-bottom:3px solid var(--amber)}
 .book-cover::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:rgba(0,0,0,.28);box-shadow:inset -1px 0 0 rgba(255,255,255,.14)} /* book spine */
@@ -329,7 +340,7 @@ body.dark .result-list li{border-color:#2C4237}
 /* ---------- Motion ---------- */
 @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
-.card,.book{animation:fadeUp 350ms var(--ease) both}
+.card,.book{animation:fadeUp 350ms var(--ease) backwards}
 .book:nth-child(2){animation-delay:.08s}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
@@ -363,7 +374,7 @@ body.dark .result-list li{border-color:#2C4237}
 .format-badge.small{background:var(--emerald-soft);border-color:var(--border);color:var(--emerald);margin:0 6px 6px 0}
 .format-badge.small.free{background:var(--ok-soft);border-color:#A7D9B4;color:var(--ok)}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:12px 0 8px}
-.step{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s5);box-shadow:var(--shadow-sm);animation:fadeUp 350ms var(--ease) both}
+.step{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s5);box-shadow:var(--shadow-sm);animation:fadeUp 350ms var(--ease) backwards;transition:transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
 .step:nth-child(2){animation-delay:.07s}
 .step:nth-child(3){animation-delay:.14s}
 .step-num{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--emerald);color:#fff;font-family:var(--font-display);font-size:20px;font-weight:800;margin-bottom:10px}
@@ -373,9 +384,31 @@ body.dark .result-list li{border-color:#2C4237}
 .cat-chip:hover{background:var(--ice-soft);border-color:var(--pine)}
 .cat-chip:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
 .cat-chip.active{background:var(--pine);border-color:var(--pine);color:#fff}
+/* ---------- Saved-books library + keep exploring (Book Discovery, 2026-12-02)
+   Search / filter / sort controls and per-book rows for the on-page
+   library (#saved-library). Ice band for keep-exploring; each saved-book
+   row is a paper card with one Secondary action. No new motion. */
+.library-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:16px 0 8px}
+.library-controls label{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+.library-controls input[type=text]{width:100%;max-width:320px;margin:0}
+.library-controls select{padding:11px 12px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--surface);color:var(--text);font-size:16px;font-family:var(--font-ui);min-height:44px}
+.library-controls select:focus{border-color:var(--emerald);outline:2px solid var(--emerald-soft);box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--emerald)}
+.library-search{flex:1 1 280px;min-width:240px}
+.saved-book{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px 18px;margin:12px 0;box-shadow:var(--shadow-sm)}
+.saved-book-main{min-width:0;flex:1 1 260px}
+.saved-book-title{font-family:var(--font-display);font-weight:700;font-size:17px;margin:0 0 2px;overflow-wrap:break-word}
+.saved-book .muted{margin:0}
+.saved-actions{margin-top:16px}
+.keep-exploring{background:var(--ice-soft);border:1px solid var(--border);border-radius:var(--r-lg);padding:20px 24px;margin:20px 0 4px}
+.keep-exploring h3{margin:0 0 4px}
+.keep-exploring p{margin:4px 0 12px}
+.keep-exploring .btn-row{margin:0}
+.sample-status{margin:8px 0 0;min-height:1.4em}
+body.dark .library-controls select{background:#132820;color:#E8EDE7;border-color:#3D5245}
+body.dark .saved-book,body.dark .keep-exploring{background:#152A22;border-color:#2C4237}
 .featured-grid .book.featured{border:2px solid var(--pine)}
 .why-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:12px 0}
-.why-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s5);box-shadow:var(--shadow-sm);animation:fadeUp 350ms var(--ease) both}
+.why-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s5);box-shadow:var(--shadow-sm);animation:fadeUp 350ms var(--ease) backwards;transition:transform var(--dur) var(--ease),box-shadow var(--dur) var(--ease)}
 .why-card h3{margin:0 0 6px}
 .why-card .limit{font-size:13px;color:var(--muted);border-top:1px dashed var(--border);padding-top:8px;margin-top:10px}
 .footer-links a{color:var(--emerald);font-weight:600}
@@ -401,7 +434,11 @@ body.dark .result-list li{border-color:#2C4237}
 .mode-switch button:hover{background:var(--ice-soft)}
 .mode-switch button.active{background:var(--pine);color:#fff}
 .mode-switch button:focus-visible{outline:3px solid var(--focus-ring);outline-offset:-3px;z-index:1}
-.settings-row label{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
+/* Press feedback on the segmented mode switch: the tapped segment
+   darkens into its pressed fill (transform only for the lift — the
+   switch never grows). */
+.mode-switch button:not(.active):active{background:var(--ice-deep)}
+.mode-switch button.active:active{background:var(--pine-mid)}
 .settings-row select,.settings-row input[type=number]{padding:6px 8px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--surface);color:var(--text);font-family:var(--font-ui)}
 .settings-row input[type=range]{width:90px;accent-color:var(--emerald)}
 .progress-wrap{height:8px;background:var(--sage-soft);border-radius:999px;overflow:hidden;margin:8px 0 2px;position:relative}
@@ -621,3 +658,78 @@ input[type=file]{max-width:100%}
 /* Skip link (keyboard users): visible on focus, first in tab order. */
 .skip-link{position:absolute;left:1rem;top:-100%;z-index:200;background:#0E2A22;color:#F4F7F3;padding:.75rem 1rem;border-radius:4px;font-weight:600;text-decoration:none}
 .skip-link:focus{top:.5rem;outline:3px solid #E9C46A;outline-offset:2px}
+
+/* ============================================================
+   MICRO-INTERACTIONS (2026-12-02, agent 6) — hover, press,
+   loading and success feedback. Tasteful, fast (150–300ms),
+   transform + opacity only, never distracting. Covered by the
+   prefers-reduced-motion kill-switch above: everything snaps to
+   its final state instantly when reduced motion is preferred.
+   NOTE on the fadeUp fix above: .card/.book/.nature-card/.step/
+   .why-card used `animation-fill-mode: both`, which pins the
+   animation's final keyframe (translateY(0)) over every :hover
+   rule — the hover lifts below were dead. They now use
+   `backwards` (still invisible during their stagger delay, but
+   free to lift on hover once the entrance finishes).
+   ============================================================ */
+/* Card hover lift for the step / why cards (book + nature cards
+   already lift). Keyboard users get the same lift on focus-within. */
+@media (hover:hover){
+  .step:hover,.why-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+  .book:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
+}
+.book:focus-within,.step:focus-within,.why-card:focus-within,.nature-card:focus-within{transform:translateY(-2px);box-shadow:var(--shadow)}
+/* In-button loading state: disabled look + a 16px spinner, label
+   stays visible. Apply `.btn-loading` + `aria-busy="true"` +
+   `disabled` while a real action runs (e.g. saving a book file). */
+.btn-loading{pointer-events:none;cursor:progress}
+.btn-loading::before{content:"";width:16px;height:16px;flex:none;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;opacity:.85;animation:savvy-spin .8s linear infinite}
+@keyframes savvy-spin{to{transform:rotate(360deg)}}
+/* Success check — drawn in pure CSS (no emoji, no character): a
+   green disc with a white check that pops in (200ms). */
+.toast-check{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;flex:none;border-radius:50%;background:var(--ok);color:#fff}
+.toast-check::before{content:"";width:5px;height:10px;border-right:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(45deg) translate(-1px,-1px);animation:toast-check-pop 200ms var(--ease) both}
+@keyframes toast-check-pop{from{opacity:0;transform:rotate(45deg) translate(-1px,-1px) scale(.4)}to{opacity:1;transform:rotate(45deg) translate(-1px,-1px) scale(1)}}
+/* Toast — small confirmation for a real action ("Bookmarked page 4",
+   "Saved in this browser"). Fixed bottom-centre, paper surface,
+   pine left rule (success: green rule + check). Slides up 8px +
+   fades in over 250ms; `.toast--leaving` plays the exit. Rendered
+   by SavvyReader.toast() (reader-shared.js), role="status". */
+.toast{position:fixed;left:1rem;right:1rem;bottom:1.5rem;z-index:130;margin:0 auto;max-width:28rem;display:flex;align-items:flex-start;gap:.75rem;background:var(--surface);color:var(--text);border:1px solid var(--border-strong);border-left:3px solid var(--emerald);border-radius:var(--r-md);box-shadow:var(--shadow-lg);padding:.875rem 1rem;font-size:15px;line-height:1.45;animation:toast-in 250ms var(--ease) both}
+.toast--success{border-left-color:var(--ok)}
+.toast--leaving{animation:toast-out 200ms var(--ease) both}
+@keyframes toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes toast-out{to{opacity:0;transform:translateY(8px)}}
+
+/* ---------- Sharing (v2, agent 9) ----------
+   Share toast: fixed bottom-centre, deep-pine surface, ivory text
+   (13.92:1, AA). Opacity only — no slide, no bounce — and fully
+   static under prefers-reduced-motion. Created by share.js. */
+.share-toast{position:fixed;left:1rem;right:1rem;bottom:1.5rem;z-index:130;margin:0 auto;max-width:28rem;background:var(--pine);color:#F4F7F3;border:1px solid rgba(244,247,243,.25);border-radius:var(--r-md);box-shadow:var(--shadow-lg);padding:.875rem 1rem;font-size:15px;line-height:1.45;text-align:center;opacity:0;pointer-events:none;transition:opacity 250ms var(--ease)}
+.share-toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){.share-toast{transition:none}}
+
+/* ---------- Engagement loops (agent 4, 2026-12-02) ----------
+   Continue reading, reading streak + week dots, and my collections.
+   V2 tokens only; AA contrast (pine #0E2A22 on white is 14.9:1, muted
+   #4C5850 on ivory is AA). No animation — nothing to disable under
+   prefers-reduced-motion. Buttons reuse the .btn system (one primary
+   per section). */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.continue-book{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.continue-book>div{min-width:0}
+.streak-box{margin-top:16px;padding-top:16px;border-top:1px solid var(--border)}
+.streak-line{margin:0 0 10px}
+.streak-note{font-size:13px}
+.week-dots{display:flex;gap:8px;list-style:none;margin:0 0 8px;padding:0}
+.week-dots li{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface);color:var(--muted);font-size:13px;font-weight:600}
+.week-dots li.is-read{background:var(--pine);border-color:var(--pine);color:#fff}
+.collection-select{max-width:100%;min-height:44px;padding:0 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:14px}
+#newCollectionForm{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:12px 0}
+#newCollectionForm input[type="text"]{min-height:44px}
+.collection{margin-top:16px;padding-top:16px;border-top:1px solid var(--border)}
+.collection h3{margin:0 0 8px}
+.collection-books{list-style:none;margin:0 0 8px;padding:0}
+.collection-books li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--border)}
+.collection-books li:first-child{border-top:0}
+.collection-book-actions{display:flex;gap:8px;align-items:center}
