@@ -468,15 +468,20 @@ body.dark .shelf-plank{box-shadow:0 12px 18px -8px rgba(0,0,0,.5)}
    stacking context — above the header, still below the screenshot
    guard (120), toast (130) and book-open overlay (110). */
 .reader-toolbar{position:sticky;top:0;z-index:70;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:12px 14px;box-shadow:var(--shadow);transition:opacity var(--dur) var(--ease),transform var(--dur) var(--ease)}
-.reader-toolbar.auto-hidden{opacity:0;transform:translateY(-8px);pointer-events:none}
+/* FIX AGENT H (2026-12-02): the rule below used to say
+   pointer-events:none here — the exact opposite of the agent-G fix
+   further down (pointer-events:auto), which only won by source order.
+   Two identical selectors saying opposite things is a live trap: any
+   reorder silently re-covers the toolbar. The stale none is gone, so
+   there is now ONE pointer-events value for the hidden bar. */
+.reader-toolbar.auto-hidden{opacity:0;transform:translateY(-8px);pointer-events:auto}
 .reader-toolbar:hover,.reader-toolbar:focus-within{opacity:1;transform:none;pointer-events:auto}
 /* ITEM 5 FIX: CSS backstop — while the Aa dialog is open the toolbar
    can never be visually hidden, even if .auto-hidden is somehow added
    (the JS timer guard in reader.js/epub.js is the primary defence;
-   this only covers the visual side). The :hover restore above could
-   never fire on its own: pointer-events:none on the hidden bar means
-   the mouse can never hover it, so document-level reveal in JS is the
-   restore path. */
+   this only covers the visual side). The hidden bar stays hit-testable
+   (pointer-events:auto above), so hover/focus and a tap on its strip
+   reveal it before the click lands. */
 .reader-toolbar.auto-hidden:has(.settings-popover:not([hidden])){opacity:1;transform:none;pointer-events:auto}
 .toolbar-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}
 .reader-title{margin:0;font-size:1.5rem;flex:1;min-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1341,8 +1346,19 @@ body.is-reading .reader-shell:not(.show-thumbs) #thumbStripWrap{display:none}
    the screen. The old calc(100vh - 150px/190px) left room for a
    toolbar + progress line that are now faded away; the views grow
    to the fullscreen height minus one slim bar. */
-.reader-shell:fullscreen,.reader-shell:-webkit-full-screen,.reader-shell:-moz-full-screen{padding:8px 12px 24px}
-.reader-shell.is-fullscreen .reader-stage{padding:12px 8px 24px}
+.reader-shell:fullscreen,.reader-shell:-webkit-full-screen,.reader-shell:-moz-full-screen{padding:8px 12px 0}
+.reader-shell.is-fullscreen .reader-stage{padding:12px 8px 0}
+/* FIX AGENT H (2026-12-02) — fullscreen scroll: the views above are
+   sized 100dvh − 80/90px as if the slim toolbar were the only chrome,
+   but the shell + stage bottom padding (24px + 24px) sat BELOW them,
+   so the shell content overshot the viewport by ~36px. The shell
+   became a second, short-travel scroller that fought the real ones:
+   wheel over the article scrolled the article, wheel over the margins
+   scrolled the shell a few px and stopped dead — which reads as
+   "scroll doesn't work in fullscreen". Bottom padding is 0 now, so
+   the views end at the viewport edge and the shell only scrolls when
+   it should (a tall Original page). The 100dvh − 80/90px view heights
+   themselves are untouched. */
 .reader-shell.is-fullscreen .smart-view{height:calc(100vh - 80px);height:calc(100dvh - 80px);min-height:420px;max-width:760px}
 .reader-shell.is-fullscreen .flip-stage{height:calc(100vh - 90px);height:calc(100dvh - 90px);min-height:420px;max-width:1200px}
 .reader-shell.is-fullscreen .epub-viewer{height:calc(100vh - 80px);height:calc(100dvh - 80px);min-height:480px}
