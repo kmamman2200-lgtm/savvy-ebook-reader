@@ -15,6 +15,8 @@ var textCache = {};      // page number -> extracted text
 var thumbDone = {};
 var flipBusy = false, flipCanvases = {}; // page -> offscreen canvas snapshot
 var searchTimer = null;
+var scrubbing = false; // page scrubber is being dragged — updateProgressUI must not fight it
+var gestureTurnAt = 0; // last tap/drag page turn, so the flipbook click handler can ignore the echo click
 
 // The sample files are one short original excerpt, "Vocab Savvy —
 // Sample Excerpt" — never present them under their test filenames.
@@ -28,9 +30,24 @@ function displayName(name) { return SAMPLE_TITLES[name] || name; }
 
 // Empty state: no toolbar, no progress, no reading views until a book
 // really opens. The main element starts with .no-book in the HTML.
+// ITEM 2 FIX (2026-12-02): the PDF empty card (#pdfEmpty) never went
+// away after a book opened. Root cause: this function only toggled
+// .no-book on <main> and .has-book on #readerShell — but there was NO
+// CSS rule hiding #pdfEmpty on either of those states (the only hide
+// rule, `.reader-stage.has-book #epubEmpty`, is EPUB-only, and the PDF
+// stage never got .has-book at all). So the card stayed in normal flow
+// above the reading views and the user had to scroll ~a full screen
+// past it. Now the card is hidden directly (hidden attribute) AND via
+// every class hook (stage + shell .has-book, main not .no-book — see
+// styles.css), so it is gone before the first page renders, in all
+// modes. The stage also gets .has-book, which the EPUB-renovation CSS
+// rule `.reader-stage:not(.has-book) #view-flipbook` was (wrongly)
+// using to hide the PDF flipbook too — see ITEM 4.
 function setHasBook(on) {
   var m = $('main'); if (m) m.classList.toggle('no-book', !on);
   var shell = $('readerShell'); if (shell) shell.classList.toggle('has-book', !!on);
+  var stage = $('readerStage'); if (stage) stage.classList.toggle('has-book', !!on);
+  var empty = $('pdfEmpty'); if (empty) empty.hidden = !!on;
 }
 
 function $(id) { return document.getElementById(id); }
@@ -85,6 +102,12 @@ function updateProgressUI() {
   var lbl = $('progressLabel');
   if (lbl) lbl.textContent = pageNum + ' of ' + pdfDoc.numPages;
   var info = $('pageInfo'); if (info) info.textContent = pageNum + ' of ' + pdfDoc.numPages;
+  // PREMIUM PAGE MOVEMENT — PDF: the floating pill + scrubber + go-to
+  // always show the true page, so the reader never has to guess.
+  var pill = $('floatPagePill'); if (pill) pill.textContent = pageNum + ' / ' + pdfDoc.numPages;
+  var scrub = $('pageScrub');
+  if (scrub && !scrubbing) { scrub.max = String(pdfDoc.numPages); scrub.value = String(pageNum); }
+  var fg = $('floatGoPage'); if (fg) fg.max = String(pdfDoc.numPages);
   updateBookmarkMark();
 }
 // One-tap bookmark, with a small gold ribbon in the page margin while
@@ -117,24 +140,58 @@ function renderSideLists() {
 }
 
 // ---- PDF loading ----------------------------------------------------------
-async function loadPdf(data, name, id) {
+// Reload restore (item 5): every step of opening a book used to be an
+// unbounded await — if the IndexedDB read, the sample fetch, or the
+// pdf.js worker setup ever stalled, the promise never settled, the
+// status froze at "Opening …" and the sample button stayed disabled
+// forever, on reload and on every retry. withTimeout turns a stall
+// into a plain, retryable error instead, and openSeq makes a retry
+// supersede a stale attempt so a late success cannot clobber the
+// new book.
+var OPEN_STEP_TIMEOUT_MS = 10000; // one step (worker start, first page) — generous for a real book on a slow connection
+var openSeq = 0;
+function beginOpen() { return ++openSeq; }
+function withTimeout(promise, ms, label) {
+  return new Promise(function (resolve, reject) {
+    var done = false;
+    var timer = setTimeout(function () {
+      if (done) return; done = true;
+      reject(new Error(label + ' timed out after ' + Math.round(ms / 1000) + ' seconds. Please try again.'));
+    }, ms);
+    promise.then(function (v) { if (!done) { done = true; clearTimeout(timer); resolve(v); } },
+      function (e) { if (!done) { done = true; clearTimeout(timer); reject(e); } });
+  });
+}
+async function loadPdf(data, name, id, seq) {
+  if (seq === undefined) seq = openSeq;
   currentBookName = displayName(name); currentBookId = id; setTitle(displayName(name));
   S.adoptLegacyState(id, name); // C1: carry over state saved under 'local-<filename>'
   status('Opening ' + displayName(name) + '…');
-  pdfDoc = await pdfjsLib.getDocument({ data: data }).promise;
+  pdfDoc = await withTimeout(pdfjsLib.getDocument({ data: data }).promise, OPEN_STEP_TIMEOUT_MS, 'Opening ' + displayName(name));
+  if (seq !== openSeq) return; // superseded by a newer open — stop touching the UI
   var saved = S.loadProgress(id);
   pageNum = saved && saved.page ? Math.min(saved.page, pdfDoc.numPages) : Math.min(S.legacyPage(id), pdfDoc.numPages);
   try { outline = await pdfDoc.getOutline() || []; } catch (e) { outline = []; }
+  if (seq !== openSeq) return;
   renderTOC(); renderSideLists(); buildThumbs();
   setHasBook(true); // the book really opened: hide the empty state.
   setMode(saved && saved.mode ? saved.mode : mode, true);
-  await goTo(pageNum, true);
+  await withTimeout(goTo(pageNum, true), OPEN_STEP_TIMEOUT_MS, 'Opening page ' + pageNum);
+  if (seq !== openSeq) return;
   status('Reading: ' + displayName(name) + ' — your place is saved automatically.');
 }
-async function loadSavedBook(id) {
-  var book = await S.loadSavedBook(id);
-  if (book) await loadPdf(book.data, book.name, book.id);
-  else status('That saved book was not found in this browser. Please upload the PDF again on the home page.');
+async function loadSavedBook(id, seq) {
+  if (seq === undefined) seq = openSeq;
+  // Bounded read from the saved library (IndexedDB): a stalled read
+  // becomes an error the caller can show, never a frozen page.
+  var book = await withTimeout(S.loadSavedBook(id), 5000, 'Reading the saved book from this browser');
+  if (!book) {
+    var msg = 'That saved book was not found in this browser. Please upload the PDF again on the home page.';
+    status(msg);
+    var es = $('emptyStatus'); if (es) es.textContent = msg;
+    return;
+  }
+  await loadPdf(book.data, book.name, book.id, seq);
 }
 
 // ---- TOC ------------------------------------------------------------------
@@ -402,6 +459,15 @@ function flipTarget(dir) {
 }
 async function showFlipbook() {
   var left = $('flipLeft'), right = $('flipRight');
+  // ITEM 4 FIX: a stale turning leaf from an interrupted turn must
+  // never cover the freshly rendered spread. At rest the leaf is
+  // hidden by CSS (.flip-leaf{visibility:hidden} — only .is-turning
+  // shows it); reset it here so every render starts from a clean,
+  // leaf-free spread, including the first render after switching
+  // INTO Flipbook from Smart/Original. Spread geometry below is
+  // untouched: page 1 alone on the right, then (2,3), (4,5), …
+  var leaf0 = $('flipLeaf');
+  if (leaf0) leaf0.classList.remove('is-turning', 'anim-forward', 'anim-back');
   var isSpread = window.innerWidth >= 760;
   if (isSpread) {
     var sp = spreadFor(pageNum, pdfDoc.numPages);
@@ -455,17 +521,87 @@ function flipTo(target, dir) {
     } catch (e) {}
     leaf.classList.remove('anim-forward', 'anim-back');
     void leaf.offsetWidth; // restart animation
+    // ITEM 4 FIX: the shared CSS hides the idle leaf
+    // (.flip-leaf{visibility:hidden}; only .is-turning shows it —
+    // added for the EPUB reader, where flipStep() sets it). The PDF
+    // turn never set it, so the leaf animation ran invisibly. Show
+    // the leaf only for the turn itself, exactly like epub.js.
+    leaf.classList.add('is-turning');
     leaf.classList.add(dir > 0 ? 'anim-forward' : 'anim-back');
     leaf.addEventListener('animationend', function handler() {
       leaf.removeEventListener('animationend', handler);
-      leaf.classList.remove('anim-forward', 'anim-back');
+      leaf.classList.remove('anim-forward', 'anim-back', 'is-turning');
       flipBusy = false; doSwap();
     }, { once: true });
-    setTimeout(function () { if (flipBusy) { flipBusy = false; doSwap(); } }, 1300); // safety (matches the slow .95s turn + settle)
+    setTimeout(function () { if (flipBusy) { leaf.classList.remove('anim-forward', 'anim-back', 'is-turning'); flipBusy = false; doSwap(); } }, 1300); // safety (matches the slow .95s turn + settle)
   })();
 }
 
 // ---- mode switching / navigation -------------------------------------------
+// PREMIUM PAGE MOVEMENT — PDF: one shared "turn one page" step, used by
+// the floating bar, the edge chevrons, edge taps and swipe/drag alike,
+// so every gesture moves exactly one page (or one spread in Flipbook).
+function turnPage(dir) {
+  if (!pdfDoc) return;
+  wakeChevrons(); // keep the chevron visible through the turn (feedback)
+  if (mode === 'flipbook') flipTo(flipTarget(dir), dir);
+  else goTo(pageNum + dir);
+}
+// ---- Premium Page Movement: one-tap edge zones + swipe/drag ------------
+// One handler for Smart, Original and Flipbook: a tap in the outer edge
+// (~15%; Flipbook keeps its wider 35% side zones) turns the page, and a
+// mostly-horizontal swipe/drag over 50px turns it with a short slide.
+// Mouse drag turns in Original/Flipbook (canvas — nothing to select);
+// in Smart Reading the mouse keeps text selection, so only touch drag
+// turns there and a mouse tap still works. Vertical scrolling is never
+// hijacked: a mostly-vertical move is left alone, and any move over
+// 12px is not a tap. The flipbook's own click handler ignores the echo
+// click that follows a pointer tap/drag (see gestureTurnAt).
+function attachPageGestures(el, edgeFrac, mouseDrag) {
+  if (!el) return;
+  var startX = 0, startY = 0, startT = 0, tracking = false, dragging = false, pid = null;
+  el.addEventListener('pointerdown', function (e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    if (e.target.closest('button,a,input,select,textarea,.thumb')) return;
+    startX = e.clientX; startY = e.clientY; startT = Date.now();
+    tracking = true; dragging = false; pid = e.pointerId;
+  });
+  el.addEventListener('pointermove', function (e) {
+    if (!tracking || e.pointerId !== pid) return;
+    var dx = e.clientX - startX, dy = e.clientY - startY;
+    if (!dragging && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      if (e.pointerType === 'mouse' && !mouseDrag) return;
+      dragging = true;
+    }
+    if (dragging && !S.reducedMotion()) {
+      el.style.transition = 'none';
+      var cap = 60, tx = Math.max(-cap, Math.min(cap, dx * 0.35));
+      el.style.transform = 'translateX(' + tx + 'px)';
+    }
+  });
+  function endGesture(e) {
+    if (!tracking) return;
+    tracking = false;
+    var dx = e.clientX - startX, dy = e.clientY - startY;
+    el.style.transition = ''; el.style.transform = '';
+    if (dragging) {
+      dragging = false;
+      if (Math.abs(dx) > 50) { gestureTurnAt = Date.now(); turnPage(dx < 0 ? 1 : -1); }
+      return;
+    }
+    if (Math.abs(dx) > 12 || Math.abs(dy) > 12) return; // a scroll, not a tap
+    if (Date.now() - startT > 600) return; // long press — selecting, not turning
+    var sel = window.getSelection();
+    if (sel && !sel.isCollapsed) return;
+    var r = el.getBoundingClientRect();
+    if (!r.width) return;
+    var x = (e.clientX - r.left) / r.width;
+    if (x < edgeFrac) { gestureTurnAt = Date.now(); turnPage(-1); }
+    else if (x > 1 - edgeFrac) { gestureTurnAt = Date.now(); turnPage(1); }
+  }
+  el.addEventListener('pointerup', endGesture);
+  el.addEventListener('pointercancel', function () { tracking = false; dragging = false; el.style.transition = ''; el.style.transform = ''; });
+}
 async function goTo(n, silent) {
   if (!pdfDoc) return;
   pageNum = Math.max(1, Math.min(pdfDoc.numPages, n));
@@ -521,9 +657,23 @@ function doSearch(q) {
 var idleTimer = null;
 // revealToolbar() is also called on mode change and on entering
 // fullscreen: the toolbar must never be unreachable when the reader
-// needs it. In Flipbook mode it never auto-hides at all — the flipbook
-// has no scrollable text to immerse in, and the toolbar holds the
-// Fullscreen button.
+// needs it.
+// ITEM 5 FIX (2026-12-02): the old 4s timer hid the toolbar while the
+// user was still interacting with it. Its only guard was "no
+// .reader-panel open" — but the Aa dialog (#settingsPopover) is NOT a
+// .reader-panel, it is a child of the toolbar itself. So 4s after
+// opening Aa the toolbar faded (opacity 0 + pointer-events:none,
+// taking its own popover with it — clicks on Aa/Fullscreen were then
+// refused as "covered" by whatever lay underneath), and the
+// MutationObserver in reader-shared.js closed the popover the moment
+// .auto-hidden appeared. The fade is kept, but the timer now NEVER
+// hides while the Aa dialog is open, while the pointer is over the
+// toolbar (or its popover), while focus is inside the toolbar, or
+// while a reader panel is open — it re-arms for another 4s instead.
+// The Aa dialog therefore still closes only on Escape, outside-click
+// or its close path, never on its own. (The shared popover observer
+// itself is untouched — it can only fire when .auto-hidden is added,
+// which this guard now prevents in exactly those states.)
 function revealToolbar() {
   var bar = $('readerToolbar'); if (!bar) return;
   bar.classList.remove('auto-hidden');
@@ -532,7 +682,15 @@ function revealToolbar() {
   // mode, and returns on the next tap, mouse move or key press (see
   // armAutoHide). It is never unreachable: revealToolbar also runs on
   // mode change and on entering fullscreen.
-  idleTimer = setTimeout(function () { if (pdfDoc && !document.querySelector('.reader-panel:not([hidden])')) bar.classList.add('auto-hidden'); }, 4000);
+  idleTimer = setTimeout(function () {
+    if (!pdfDoc) return;
+    var pop = $('settingsPopover');
+    if (pop && !pop.hidden) { revealToolbar(); return; } // Aa dialog open — re-check later, never hide under it
+    if (bar.matches(':hover')) { revealToolbar(); return; } // pointer on the toolbar / its popover
+    if (bar.contains(document.activeElement)) { revealToolbar(); return; } // keyboard focus inside the toolbar
+    if (document.querySelector('.reader-panel:not([hidden])')) { revealToolbar(); return; }
+    bar.classList.add('auto-hidden');
+  }, 4000);
 }
 function ensureToolbarVisible() {
   var bar = $('readerToolbar'); if (!bar) return;
@@ -542,16 +700,75 @@ function ensureToolbarVisible() {
 }
 function armAutoHide() {
   ['mousemove', 'touchstart', 'keydown'].forEach(function (ev) { document.addEventListener(ev, revealToolbar, { passive: true }); });
+  // ITEM 5 FIX: reveal on ANY interaction, not just mouse/keyboard —
+  // pointerdown (tap/click, including on the faded bar's own area via
+  // the document) and focusin (keyboard Tab into the toolbar) both
+  // bring the chrome back immediately. While the pointer is over the
+  // toolbar or focus is inside it, cancel the idle timer outright so
+  // the bar cannot fade mid-click; leaving / focus leaving re-arms it.
+  // (Note the CSS :hover restore on .auto-hidden could never fire:
+  // pointer-events:none on the hidden bar means the mouse can never
+  // hover it — the document-level reveal here is the restore path.)
+  document.addEventListener('pointerdown', revealToolbar, { passive: true });
+  document.addEventListener('focusin', revealToolbar);
+  var bar = $('readerToolbar');
+  if (bar) {
+    bar.addEventListener('pointerenter', function () { clearTimeout(idleTimer); bar.classList.remove('auto-hidden'); });
+    bar.addEventListener('focusin', function () { clearTimeout(idleTimer); bar.classList.remove('auto-hidden'); });
+    bar.addEventListener('pointerleave', revealToolbar);
+    bar.addEventListener('focusout', revealToolbar);
+  }
   revealToolbar();
 }
 
-// ---- fullscreen (fixed 2026-12-02) ------------------------------------------
+// ---- transparent edge chevrons: idle fade ----------------------------------
+// The edge chevrons stay light and translucent while reading and fade
+// to near-invisible after ~3.5s without pointer interaction (only
+// opacity changes, so they stay tappable and never shift layout).
+// Any mouse move, touch, key press, pointer move over the stage,
+// keyboard focus on a chevron, or page turn wakes them again.
+// Under prefers-reduced-motion there is no idle fade at all: the
+// chevrons simply stay at their default translucent state and the
+// tap still works (the CSS transition is also killed there).
+var chevIdleTimer = null;
+function wakeChevrons() {
+  var cp = $('floatPrev'), cn = $('floatNext');
+  if (cp) cp.classList.remove('chev-idle');
+  if (cn) cn.classList.remove('chev-idle');
+  clearTimeout(chevIdleTimer);
+  if (S.reducedMotion() || !pdfDoc) return;
+  chevIdleTimer = setTimeout(function () {
+    if (cp) cp.classList.add('chev-idle');
+    if (cn) cn.classList.add('chev-idle');
+  }, 3500);
+}
+function armChevronIdle() {
+  ['mousemove', 'touchstart', 'keydown'].forEach(function (ev) { document.addEventListener(ev, wakeChevrons, { passive: true }); });
+  var stage = $('readerStage');
+  if (stage) stage.addEventListener('pointermove', wakeChevrons, { passive: true });
+  ['floatPrev', 'floatNext'].forEach(function (id) {
+    var b = $(id);
+    if (!b) return;
+    b.addEventListener('focus', wakeChevrons);
+    // Waking on pointerdown keeps the icon fully visible through the
+    // tap so the :active press feedback is seen; the click handler
+    // wired in DOMContentLoaded still does the instant turn.
+    b.addEventListener('pointerdown', wakeChevrons, { passive: true });
+  });
+  wakeChevrons();
+}
+
+// ---- fullscreen (fixed 2026-12-02; failure UX fixed 2026-12-02) ----------
 // The whole .reader-shell (toolbar + stage) goes fullscreen, so the
 // Exit Fullscreen button stays reachable. Failures are shown as a plain
 // message instead of failing silently, and the current mode re-renders
 // to fill the screen once the fullscreen layout settles. Escape exits
 // natively (the browser consumes it); the keydown handler below is only
 // a fallback for embedded contexts that deliver the key.
+// Failure UX: the rejection is classified (S.fullscreenFailureKind) —
+// a real permission/embed block is shown once, plainly, and never
+// retried; a transient failure is retried once in the same user
+// gesture before any message appears.
 function refitForFullscreen() {
   if (!pdfDoc) return;
   if (mode === 'original') renderOriginal(pageNum);
@@ -571,11 +788,17 @@ function toggleFullscreen() {
   var shell = $('readerShell') || $('readerStage');
   if (!shell) return;
   if (S.isFullscreen()) { S.exitFullscreenDoc().catch(function () {}); return; }
-  S.requestFullscreenEl(shell).catch(function () {
-    var msg = 'Fullscreen is blocked in this tab — open the reader directly in your browser and try again, or press F11 for a full-screen window.';
-    status(msg);
-    S.toast('Fullscreen is blocked in this tab. Open the reader directly in your browser, or press F11.');
-  });
+  var tried = false;
+  function attempt() {
+    S.requestFullscreenEl(shell).catch(function (err) {
+      var kind = S.fullscreenFailureKind(err);
+      if (kind === 'transient' && !tried) { tried = true; attempt(); return; }
+      var text = S.fullscreenFailureText(kind);
+      status(text.status);
+      S.toast(text.toast);
+    });
+  }
+  attempt();
 }
 
 // ---- wiring ----------------------------------------------------------------
@@ -585,24 +808,49 @@ document.addEventListener('DOMContentLoaded', function () {
   applyPrefs(); applyThemeToStage();
   var params = new URLSearchParams(location.search);
   var bookId = params.get('book');
-  if (bookId) loadSavedBook(bookId).catch(function () { status('That saved book was not found in this browser. Please upload the PDF again on the home page.'); });
+  if (bookId) {
+    // Reload restore: the id comes from the URL (?book=…), the bytes
+    // come from the saved library (IndexedDB) — never from in-memory
+    // state, so a plain reload reopens the same book. A stall becomes
+    // a plain message with a next step, never a frozen page.
+    status('Opening your saved book…');
+    var restoreSeq = beginOpen();
+    loadSavedBook(bookId, restoreSeq).catch(function (e) {
+      if (restoreSeq !== openSeq) return; // a newer open (sample / picked file) superseded the restore
+      var msg = (e && e.message) || 'That saved book was not found in this browser.';
+      var detail = /timed out/.test(msg)
+        ? 'The saved book took too long to open (' + msg + ') It is still saved in this browser — reload this page to try again, or tap “Open the free sample” below.'
+        : msg + ' Please upload the PDF again on the home page.';
+      status(detail);
+      var es = $('emptyStatus'); if (es) es.textContent = detail;
+    });
+  }
   else status('No book loaded yet. Upload a PDF on the home page, or choose a file below — it stays in your browser.');
 
   // One open path for every picked or dropped file: a PDF opens here, an
   // EPUB is saved the same way and handed to the EPUB reader.
   async function openPickedFile(f) {
     if (!f) return;
-    var buf = await f.arrayBuffer(); S.fillWatermark();
-    var isEpub = /\.epub$/i.test(f.name) || f.type === 'application/epub+zip';
-    // C1: save under the same canonical 'book-…' id as a home upload, so
-    // progress/highlights are shared — and put the id in the URL so a
-    // reload reopens the same saved book.
-    var id = 'local-' + f.name;
-    try { id = await S.saveBookFile(f.name, isEpub ? 'epub' : 'pdf', buf, f.size); } catch (err) {}
-    if (isEpub) { location.href = 'epub.html?book=' + encodeURIComponent(id); return; }
-    try { history.replaceState(null, '', 'reader.html?book=' + encodeURIComponent(id)); } catch (err) {}
-    if (window.SavvyBookOpen) window.SavvyBookOpen('PDF');
-    await loadPdf(buf, f.name, id);
+    var seq = beginOpen();
+    try {
+      var buf = await f.arrayBuffer(); S.fillWatermark();
+      var isEpub = /\.epub$/i.test(f.name) || f.type === 'application/epub+zip';
+      // C1: save under the same canonical 'book-…' id as a home upload, so
+      // progress/highlights are shared — and put the id in the URL so a
+      // reload reopens the same saved book. A stalled save falls back to
+      // the throwaway id (as before) so the book still opens from memory.
+      var id = 'local-' + f.name;
+      try { id = await withTimeout(S.saveBookFile(f.name, isEpub ? 'epub' : 'pdf', buf, f.size), 5000, 'Saving the book in this browser'); } catch (err) {}
+      if (isEpub) { location.href = 'epub.html?book=' + encodeURIComponent(id); return; }
+      try { history.replaceState(null, '', 'reader.html?book=' + encodeURIComponent(id)); } catch (err) {}
+      if (window.SavvyBookOpen) window.SavvyBookOpen('PDF');
+      await loadPdf(buf, f.name, id, seq);
+    } catch (e) {
+      if (seq !== openSeq) return; // a newer open superseded this one
+      var msg = 'Could not open that file — ' + (e && e.message || e) + ' Please try again, or choose another file.';
+      status(msg);
+      var es = $('emptyStatus'); if (es) es.textContent = msg;
+    }
   }
   $('pdfFile2').addEventListener('change', function (e) {
     var f = e.target.files[0]; if (f) openPickedFile(f);
@@ -612,21 +860,44 @@ document.addEventListener('DOMContentLoaded', function () {
   // is on screen with nothing above it but the hairline and the back arrow.
   var emptySampleBtn = $('emptySampleBtn');
   if (emptySampleBtn) emptySampleBtn.addEventListener('click', async function () {
+    var seq = beginOpen(); // a retry supersedes any earlier still-running attempt
     emptySampleBtn.disabled = true;
+    emptySampleBtn.textContent = 'Opening the free sample…';
     status('Opening the free sample…');
+    var es = $('emptyStatus'); if (es) es.textContent = '';
+    var finished = false;
+    // Watchdog: this button must never stick disabled for 15+ seconds.
+    // If the open has not finished in ~5s, hand the button back with a
+    // plain retry state. The first attempt keeps running underneath; a
+    // retry supersedes it (openSeq), so a late success cannot clobber
+    // the retry's book.
+    var watchdog = setTimeout(function () {
+      if (finished || seq !== openSeq) return;
+      emptySampleBtn.disabled = false;
+      emptySampleBtn.textContent = 'Try opening again';
+      var msg = 'Still opening the sample — this is taking longer than usual. You can wait, or tap “Try opening again”.';
+      if (es) es.textContent = msg;
+      status(msg);
+    }, 5000);
     try {
-      var res = await fetch('test-books/vocab-savvy-sample.pdf');
+      var res = await withTimeout(fetch('test-books/vocab-savvy-sample.pdf'), 8000, 'Loading the free sample');
       if (!res.ok) throw new Error('Sample file could not be loaded (' + res.status + ').');
       var buf = await res.arrayBuffer();
       var id = 'local-vocab-savvy-sample.pdf';
-      try { id = await S.saveBookFile('vocab-savvy-sample.pdf', 'pdf', buf, buf.byteLength); } catch (err) {}
+      try { id = await withTimeout(S.saveBookFile('vocab-savvy-sample.pdf', 'pdf', buf, buf.byteLength), 5000, 'Saving the sample in this browser'); } catch (err) {}
       try { history.replaceState(null, '', 'reader.html?book=' + encodeURIComponent(id)); } catch (err) {}
       if (window.SavvyBookOpen) window.SavvyBookOpen('PDF');
-      await loadPdf(buf, 'vocab-savvy-sample.pdf', id);
+      await loadPdf(buf, 'vocab-savvy-sample.pdf', id, seq);
+      if (seq !== openSeq) return; // a retry superseded this attempt; it owns the button now
+      finished = true; clearTimeout(watchdog);
     } catch (e) {
-      var es = $('emptyStatus'); if (es) es.textContent = 'Could not load the sample — you can still drop your own PDF or EPUB here.';
-      status('Could not load the sample: ' + (e && e.message || e) + ' — you can still drop your own PDF or EPUB here.');
+      if (seq !== openSeq) return; // superseded — the newer attempt owns the button
+      finished = true; clearTimeout(watchdog);
+      var msg = 'Could not load the sample — ' + (e && e.message || e) + ' You can still drop your own PDF or EPUB here, or tap “Try opening again”.';
+      if (es) es.textContent = msg;
+      status(msg);
       emptySampleBtn.disabled = false;
+      emptySampleBtn.textContent = 'Try opening again';
     }
   });
   var emptyChooseBtn = $('emptyChooseBtn');
@@ -652,6 +923,37 @@ document.addEventListener('DOMContentLoaded', function () {
   // Nav
   $('prevBtn').onclick = function () { if (mode === 'flipbook') flipTo(flipTarget(-1), -1); else goTo(pageNum - 1); };
   $('nextBtn').onclick = function () { if (mode === 'flipbook') flipTo(flipTarget(1), 1); else goTo(pageNum + 1); };
+  // PREMIUM PAGE MOVEMENT — PDF: floating one-tap controls (item 1) +
+  // real page scrubber with bubble + "Go to page" (item 3). The scrubber
+  // previews while dragging and only jumps on release ('change'); the
+  // existing Aa-popover Go-to (#goPage) is untouched.
+  var fp = $('floatPrevBtn'); if (fp) fp.onclick = function () { turnPage(-1); };
+  var fn = $('floatNextBtn'); if (fn) fn.onclick = function () { turnPage(1); };
+  var cp = $('floatPrev'); if (cp) cp.onclick = function () { turnPage(-1); };
+  var cn = $('floatNext'); if (cn) cn.onclick = function () { turnPage(1); };
+  function floatGo() { var inp = $('floatGoPage'); if (!inp) return; var v = parseInt(inp.value, 10); if (v && pdfDoc) goTo(v); }
+  var fgb = $('floatGoBtn'); if (fgb) fgb.onclick = floatGo;
+  var fgi = $('floatGoPage'); if (fgi) fgi.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); floatGo(); } });
+  var scrub = $('pageScrub');
+  if (scrub) {
+    scrub.addEventListener('input', function () {
+      scrubbing = true;
+      var v = parseInt(scrub.value, 10) || 1;
+      var bub = $('scrubBubble');
+      if (bub) {
+        bub.hidden = false; bub.textContent = 'Page ' + v;
+        var max = parseInt(scrub.max, 10) || 1;
+        bub.style.left = (max > 1 ? ((v - 1) / (max - 1) * 100) : 0) + '%';
+      }
+      var pill = $('floatPagePill'); if (pill && pdfDoc) pill.textContent = v + ' / ' + pdfDoc.numPages;
+    });
+    scrub.addEventListener('change', function () {
+      var v = parseInt(scrub.value, 10) || 1;
+      scrubbing = false;
+      var bub = $('scrubBubble'); if (bub) bub.hidden = true;
+      if (pdfDoc) goTo(v);
+    });
+  }
   $('zoomIn').onclick = async function () { if (mode === 'original' && pdfDoc) { fitMode = 'custom'; scale = Math.min(scale + 0.2, 3); await renderOriginal(pageNum); } else if (mode === 'smart') { prefs.fontSize = Math.min(prefs.fontSize + 2, 28); applyPrefs(); } };
   $('zoomOut').onclick = async function () { if (mode === 'original' && pdfDoc) { fitMode = 'custom'; scale = Math.max(scale - 0.2, 0.5); await renderOriginal(pageNum); } else if (mode === 'smart') { prefs.fontSize = Math.max(prefs.fontSize - 2, 14); applyPrefs(); } };
   var fitW = $('fitWidthBtn'); if (fitW) fitW.onclick = async function () { fitMode = 'width'; if (pdfDoc) await renderOriginal(pageNum); };
@@ -726,39 +1028,29 @@ document.addEventListener('DOMContentLoaded', function () {
     var nd = e.target.closest('[data-note-del]'); if (nd) { var l3 = S.loadList(currentBookId, 'notes'); l3.splice(+nd.dataset.noteDel, 1); S.saveList(currentBookId, 'notes', l3); renderSideLists(); return; }
   });
   var si = $('searchInput'); if (si) si.addEventListener('input', function () { clearTimeout(searchTimer); searchTimer = setTimeout(function () { doSearch(si.value); }, 350); });
-  // Flipbook gestures + click zones
+  // Flipbook gestures + click zones — now shared with Smart/Original
+  // via attachPageGestures (one handler, so a tap can never turn two
+  // pages). The click handler below keeps the flipbook's wider 35/65
+  // zones as a fallback for non-pointer input, but ignores the echo
+  // click that follows a pointer tap/drag. Mouse drag now works in the
+  // flipbook too (item 9); touch swipe + tap are unchanged.
   var flipStage = $('flipStage');
   if (flipStage) {
     flipStage.addEventListener('click', function (e) {
+      if (Date.now() - gestureTurnAt < 500) return; // pointer handler already turned
       var r = flipStage.getBoundingClientRect();
       var x = (e.clientX - r.left) / r.width;
       if (x < 0.35) flipTo(flipTarget(-1), -1);
       else if (x > 0.65) flipTo(flipTarget(1), 1);
     });
-    var touchX = null;
-    flipStage.addEventListener('touchstart', function (e) { touchX = e.changedTouches[0].clientX; }, { passive: true });
-    flipStage.addEventListener('touchend', function (e) {
-      if (touchX === null) return;
-      var dx = e.changedTouches[0].clientX - touchX; touchX = null;
-      if (Math.abs(dx) > 40) flipTo(flipTarget(dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
-    }, { passive: true });
+    attachPageGestures(flipStage, 0.35, true);
   }
-  // Single-page (Original Page) swipe — mobile gesture (2026-12-02):
-  // a horizontal swipe on the page turns it, mirroring the flipbook
-  // swipe above. Vertical scrolling is untouched (touch-action:pan-y
-  // on .page-wrap in styles.css); only a mostly-horizontal swipe over
-  // 40px turns a page, and only outside flipbook mode. The smart view
-  // is reflowable text, so it scrolls normally and needs no swipe.
-  var pageWrap = $('pageWrap');
-  if (pageWrap) {
-    var swipeX = null;
-    pageWrap.addEventListener('touchstart', function (e) { swipeX = e.changedTouches[0].clientX; }, { passive: true });
-    pageWrap.addEventListener('touchend', function (e) {
-      if (swipeX === null || mode === 'flipbook') return;
-      var dx = e.changedTouches[0].clientX - swipeX; swipeX = null;
-      if (Math.abs(dx) > 40) goTo(pageNum + (dx < 0 ? 1 : -1));
-    }, { passive: true });
-  }
+  // Smart + Original edge taps and swipe/drag (item 2). The old
+  // touch-only swipe on .page-wrap is replaced by the pointer handler
+  // above — same 40px-feel threshold (50px drag), now mouse + touch,
+  // with a short slide; vertical scrolling is untouched.
+  attachPageGestures($('pageWrap'), 0.15, true);
+  attachPageGestures($('smartView'), 0.15, false);
   // Keyboard
   document.addEventListener('keydown', function (e) {
     if (!pdfDoc) return;
@@ -771,5 +1063,6 @@ document.addEventListener('DOMContentLoaded', function () {
     else if (e.key === 'Escape') { closePanels(); if (S.isFullscreen()) S.exitFullscreenDoc().catch(function () {}); }
   });
   armAutoHide();
+  armChevronIdle(); // transparent edge chevrons: idle fade + wake
   renderSideLists();
 });
