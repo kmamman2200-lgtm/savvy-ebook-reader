@@ -216,6 +216,11 @@
       <button class="float-nav-btn float-nav-chev" id="floatNextBtn" type="button" aria-label="Next page" title="Next page">›</button>
       <label class="float-goto">Go to <input type="number" id="floatGoPage" min="1" inputmode="numeric" aria-label="Go to page"> <button class="float-nav-btn float-go-btn" id="floatGoBtn" type="button">Go</button></label>
     </div>
+    <!-- FIT-PAGE (2026-12-03): fullscreen page pill — visible only in
+         fullscreen (see styles.css .fs-page-pill), never fades, so the
+         page number is always on screen even when the toolbar and the
+         floating bar have faded. Fed by updateProgressUI(). -->
+    <div class="fs-page-pill" id="fsPagePill" aria-hidden="true" title="Press Esc to exit fullscreen">—</div>
   </div>
   </div><!-- /reader-shell -->
   <p class="muted" style="text-align:center">Shortcuts: ← → turn pages • F flipbook • B bookmark • Esc close panels</p>
