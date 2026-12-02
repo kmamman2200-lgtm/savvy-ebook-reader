@@ -197,6 +197,8 @@ function setMode(m, silent) {
   // Flipbook is an animation overlay on top of the same rendition.
   var flip = $('view-flipbook'); if (flip) flip.hidden = (m !== 'flipbook');
   applyPrefs();
+  revealToolbar();
+  if (m === 'flipbook') ensureToolbarVisible();
   if (!rendition) return;
   try {
     if (m === 'original') {
@@ -431,11 +433,59 @@ async function doSearch(q) {
 }
 var searchTimer = null;
 var idleTimer = null;
-function armAutoHide() {
+// revealToolbar() is also called on mode change and on entering
+// fullscreen: the toolbar must never be unreachable when the reader
+// needs it. In Flipbook mode it never auto-hides at all — the flipbook
+// has no scrollable text to immerse in, and the toolbar holds the
+// Fullscreen button.
+function revealToolbar() {
   var bar = $('readerToolbar'); if (!bar) return;
-  function show() { bar.classList.remove('auto-hidden'); clearTimeout(idleTimer); idleTimer = setTimeout(function () { if (book && !document.querySelector('.reader-panel:not([hidden])')) bar.classList.add('auto-hidden'); }, 4000); }
-  ['mousemove', 'touchstart', 'keydown'].forEach(function (ev) { document.addEventListener(ev, show, { passive: true }); });
-  show();
+  bar.classList.remove('auto-hidden');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(function () { if (book && mode !== 'flipbook' && !document.querySelector('.reader-panel:not([hidden])')) bar.classList.add('auto-hidden'); }, 4000);
+}
+function ensureToolbarVisible() {
+  var bar = $('readerToolbar'); if (!bar) return;
+  revealToolbar();
+  var r = bar.getBoundingClientRect();
+  if (r.bottom < 0) bar.scrollIntoView({ block: 'start' });
+}
+function armAutoHide() {
+  ['mousemove', 'touchstart', 'keydown'].forEach(function (ev) { document.addEventListener(ev, revealToolbar, { passive: true }); });
+  revealToolbar();
+}
+
+// ---- fullscreen (fixed 2026-12-02) ------------------------------------------
+// The whole .reader-shell (toolbar + stage) goes fullscreen, so the
+// Exit Fullscreen button stays reachable. Failures are shown as a plain
+// message instead of failing silently, and the rendition re-lays out to
+// fill the screen once the fullscreen layout settles. Escape exits
+// natively (the browser consumes it); the keydown handler below is only
+// a fallback for embedded contexts that deliver the key.
+function refitForFullscreen() {
+  if (!rendition) return;
+  try { rendition.resize(); } catch (e) {}
+  // Flipbook leaf snapshots are taken fresh on every turn from the
+  // live rendition, so they pick up the new size automatically.
+}
+function onFullscreenChange() {
+  var fs = S.isFullscreen();
+  var shell = $('readerShell'); if (shell) shell.classList.toggle('is-fullscreen', fs);
+  var btn = $('fullscreenBtn');
+  if (btn) { btn.textContent = fs ? 'Exit Fullscreen' : 'Fullscreen'; btn.setAttribute('aria-pressed', fs ? 'true' : 'false'); }
+  if (fs) revealToolbar();
+  // Let the fullscreen layout settle, then re-lay out at the new size.
+  setTimeout(refitForFullscreen, 80);
+}
+function toggleFullscreen() {
+  var shell = $('readerShell') || $('readerStage');
+  if (!shell) return;
+  if (S.isFullscreen()) { S.exitFullscreenDoc().catch(function () {}); return; }
+  S.requestFullscreenEl(shell).catch(function () {
+    var msg = 'Fullscreen is blocked in this tab — open the reader directly in your browser and try again, or press F11 for a full-screen window.';
+    status(msg);
+    S.toast('Fullscreen is blocked in this tab. Open the reader directly in your browser, or press F11.');
+  });
 }
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -464,7 +514,8 @@ document.addEventListener('DOMContentLoaded', function () {
   $('nextBtn').onclick = function () { if (mode === 'flipbook') flipStep(1); else if (rendition) rendition.next(); };
   $('zoomIn').onclick = function () { if (mode === 'smart') { prefs.fontSize = Math.min(prefs.fontSize + 2, 28); applyPrefs(); } else if (rendition) { rendition.resize(); } };
   $('zoomOut').onclick = function () { if (mode === 'smart') { prefs.fontSize = Math.max(prefs.fontSize - 2, 14); applyPrefs(); } };
-  var fsBtn = $('fullscreenBtn'); if (fsBtn) fsBtn.onclick = function () { var st = $('readerStage'); if (document.fullscreenElement) document.exitFullscreen(); else if (st) st.requestFullscreen && st.requestFullscreen(); };
+  var fsBtn = $('fullscreenBtn'); if (fsBtn) { fsBtn.onclick = toggleFullscreen; fsBtn.setAttribute('aria-pressed', 'false'); }
+  ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(function (ev) { document.addEventListener(ev, onFullscreenChange); });
   $('themeBtn').onclick = function () {
     var order = ['light', 'sepia', 'dark', 'paper'];
     prefs.theme = order[(order.indexOf(prefs.theme) + 1) % order.length];
@@ -549,7 +600,7 @@ document.addEventListener('DOMContentLoaded', function () {
     else if (e.key === 'ArrowLeft') { e.preventDefault(); mode === 'flipbook' ? flipStep(-1) : rendition.prev(); }
     else if (e.key === 'f' || e.key === 'F') setMode(mode === 'flipbook' ? 'original' : 'flipbook');
     else if (e.key === 'b' || e.key === 'B') { var b = $('bookmarkBtn'); if (b) b.click(); }
-    else if (e.key === 'Escape') { closePanels(); if (document.fullscreenElement) document.exitFullscreen(); }
+    else if (e.key === 'Escape') { closePanels(); if (S.isFullscreen()) S.exitFullscreenDoc().catch(function () {}); }
   });
   armAutoHide(); renderSideLists();
 });
