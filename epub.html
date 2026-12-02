@@ -40,7 +40,7 @@
       <button id="tocBtn" type="button">Contents</button>
       <button id="searchBtn" type="button">Search</button>
       <button id="notesBtn" type="button">Bookmarks <span id="bookmarkCount">0</span></button>
-      <button id="themeBtn" type="button">Theme</button>
+      <button id="themeBtn" type="button" aria-label="Cycle reading theme">Theme</button>
       <button id="bookmarkBtn" type="button" class="primary">Bookmark this place</button>
       <button id="fullscreenBtn" type="button">Fullscreen</button>
     </div>
@@ -53,7 +53,7 @@
       <label>Chapter <select id="chapterSelect" aria-label="Go to chapter"><option value="">—</option></select></label>
       <label class="sound-label"><input type="checkbox" id="soundToggle"> Page-turn sound</label>
     </div>
-    <div class="progress-wrap" aria-label="Reading progress"><div class="progress-bar" id="progressBar"></div></div>
+    <div class="progress-wrap" id="progressWrap" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-bar" id="progressBar"></div></div>
     <p class="progress-label muted" id="progressLabel">—</p>
   </div>
 
