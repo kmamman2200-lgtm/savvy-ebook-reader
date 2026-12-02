@@ -75,6 +75,11 @@ function setHasBook(on) {
   var m = $('main'); if (m) m.classList.toggle('no-book', !on);
   var shell = $('readerShell'); if (shell) shell.classList.toggle('has-book', !!on);
   var empty = $('epubEmpty'); if (empty) empty.hidden = !!on;
+  // FIX AGENT G: while a book is open the page is in reading mode —
+  // the site header, hero banner, progress line, shortcuts/footer and
+  // bottom nav hide (see styles.css body.is-reading), so the book
+  // gets the screen. Removed again when no book is open.
+  document.body.classList.toggle('is-reading', !!on);
 }
 // Flipbook frame: size the reading frame to fill the viewport below the
 // (sticky) toolbar, instead of the fixed 62vh that left a cream void
@@ -112,10 +117,19 @@ function applyPrefs() {
   document.body.dataset.readerTheme = prefs.theme || 'light';
   document.body.classList.toggle('dark', prefs.theme === 'dark');
   var sel = $('themeSelect'); if (sel) sel.value = prefs.theme;
+  var fsel = $('fontSelect'); if (fsel) fsel.value = prefs.font;
   var fs = $('fontSizeVal'); if (fs) fs.textContent = prefs.fontSize + 'px';
   var zv = $('zoomVal'); if (zv) zv.textContent = zoomPct() + '%';
   var lh = $('lineHeightVal'); if (lh) lh.textContent = prefs.lineHeight.toFixed(1);
   var mg = $('marginVal'); if (mg) mg.textContent = prefs.margins + 'px';
+  // FIX AGENT G (item 5): the labels above read from prefs, but the
+  // sliders themselves were never moved — they sat at their HTML
+  // defaults (1.7 / 24) whatever prefs said, so the label could read
+  // "1.3" while the slider sat at 1.7. One source of truth now: the
+  // slider positions are set from the same prefs as the labels, on
+  // every applyPrefs() (load, preset, slider drag, mode change).
+  var lhR = $('lineHeightRange'); if (lhR) lhR.value = String(prefs.lineHeight);
+  var mgR = $('marginRange'); if (mgR) mgR.value = String(prefs.margins);
   var snd = $('soundToggle'); if (snd) snd.checked = !!prefs.sound;
   document.querySelectorAll('[data-mode-btn]').forEach(function (b) {
     b.classList.toggle('active', b.dataset.modeBtn === mode);
@@ -934,6 +948,9 @@ function attachEpubGestures(contents) {
   }
   doc.addEventListener('pointerdown', function (e) {
     if (e.button !== undefined && e.button !== 0) return;
+    // FIX AGENT G: a second finger is a pinch, never a turn.
+    if (e.isPrimary === false) { tracking = false; dragging = false; return; }
+    if (doc.body && doc.body.__savvyPinching) return;
     if (e.target && e.target.closest && e.target.closest('a[href],button,input,select,textarea')) return;
     startX = e.clientX; startY = e.clientY; startT = Date.now();
     tracking = true; dragging = false;
@@ -952,6 +969,9 @@ function attachEpubGestures(contents) {
   function endGesture(e) {
     if (!tracking) return;
     tracking = false;
+    // FIX AGENT G: a pinch in progress (or just ended) must never
+    // turn the page.
+    if (doc.body && doc.body.__savvyPinching) { dragging = false; clearSlide(); return; }
     var dx = e.clientX - startX, dy = e.clientY - startY;
     clearSlide();
     if (dragging) {
@@ -989,6 +1009,31 @@ function attachEpubGestures(contents) {
       }
     }, { passive: true });
   }
+  // ---- Pinch-to-zoom (fix agent G, 2026-12-02) -----------------------
+  // Two-finger pinch drives the real EPUB zoom (zoomBy, ±10% steps,
+  // 50–200%) in every mode — Smart reflows, Original/Flipbook scale
+  // the publisher text and re-paginate, so zoomed text is never
+  // clipped with no way to reach it. Double-tap in the centre
+  // toggles 100% ↔ 150% (edge double-taps still turn pages).
+  // Ctrl+wheel (trackpad pinch) is reader zoom too, not browser zoom.
+  if (S.attachPinchZoom) {
+    var pinchBase = 100;
+    S.attachPinchZoom(doc.body || doc.documentElement, {
+      onPinchStart: function () { pinchBase = zoomPct(); },
+      onPinch: function (ratio) {
+        var target = Math.max(50, Math.min(200, Math.round(pinchBase * ratio / 10) * 10));
+        if (target !== zoomPct()) zoomBy(target - zoomPct());
+      },
+      onPinchEnd: function () { if (S.showZoomBadge) S.showZoomBadge(zoomPct() + '%'); },
+      onDoubleTap: function (x) {
+        var w = win.innerWidth || 1;
+        if (x / w < 0.15 || x / w > 0.85) return;
+        zoomBy(zoomPct() < 125 ? 150 - zoomPct() : 100 - zoomPct());
+        if (S.showZoomBadge) S.showZoomBadge(zoomPct() + '%');
+      }
+    });
+  }
+  if (S.attachWheelZoom) S.attachWheelZoom(doc, function (dir) { zoomBy(dir > 0 ? 10 : -10); });
   // Keyboard from the reading position: focus is inside this iframe
   // document, so the parent document's keydown handler never fires
   // while the reader is actually reading. Same shortcuts as the PDF
@@ -996,6 +1041,13 @@ function attachEpubGestures(contents) {
   doc.addEventListener('keydown', function (e) {
     if (!rendition) return;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+    // FIX AGENT G: Ctrl/Cmd + +/−/0 is READER zoom, not browser zoom.
+    if ((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0')) {
+      e.preventDefault();
+      if (e.key === '0') zoomBy(100 - zoomPct());
+      else zoomBy(e.key === '-' ? -10 : 10);
+      return;
+    }
     if (e.key === 'ArrowRight') { e.preventDefault(); turnPage(1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); turnPage(-1); }
     else if (e.key === 'f' || e.key === 'F') setMode(mode === 'flipbook' ? 'original' : 'flipbook');
@@ -1154,6 +1206,10 @@ var idleTimer = null;
 function revealToolbar() {
   var bar = $('readerToolbar'); if (!bar) return;
   bar.classList.remove('auto-hidden');
+  // FIX AGENT G: the floating page pill fades on the SAME idle cycle
+  // as the toolbar — one slim bar + the page, nothing else, while
+  // reading; both return together on the next tap/hover/key press.
+  var nav = $('epubFloatNav'); if (nav) nav.classList.remove('nav-hidden');
   clearTimeout(idleTimer);
   // The chrome fades away after a few seconds of reading, in every
   // mode, and returns on the next tap, mouse move or key press (see
@@ -1167,6 +1223,7 @@ function revealToolbar() {
     if (bar.contains(document.activeElement)) { revealToolbar(); return; } // keyboard focus inside the toolbar
     if (document.querySelector('.reader-panel:not([hidden])')) { revealToolbar(); return; }
     bar.classList.add('auto-hidden');
+    if (nav) nav.classList.add('nav-hidden');
   }, 4000);
 }
 function ensureToolbarVisible() {
@@ -1187,8 +1244,22 @@ function armAutoHide() {
   if (bar) {
     bar.addEventListener('pointerenter', function () { clearTimeout(idleTimer); bar.classList.remove('auto-hidden'); });
     bar.addEventListener('focusin', function () { clearTimeout(idleTimer); bar.classList.remove('auto-hidden'); });
+    // FIX AGENT G: the hidden bar must return on a tap ON the bar
+    // itself. The old bar had pointer-events:none when hidden, so a
+    // tap passed through to the page (and the click was refused as
+    // "covered"); the bar now stays hit-testable (see styles.css) and
+    // pointerdown here reveals it before the click lands.
+    bar.addEventListener('pointerdown', revealToolbar, { passive: true });
     bar.addEventListener('pointerleave', revealToolbar);
     bar.addEventListener('focusout', revealToolbar);
+  }
+  // FIX AGENT G: the floating pill returns the same way — hovering or
+  // tapping the faded pill brings it (and the toolbar) back at once.
+  var nav = $('epubFloatNav');
+  if (nav) {
+    nav.addEventListener('pointerenter', function () { clearTimeout(idleTimer); nav.classList.remove('nav-hidden'); revealToolbar(); });
+    nav.addEventListener('pointerdown', revealToolbar, { passive: true });
+    nav.addEventListener('focusin', revealToolbar);
   }
   revealToolbar();
 }
@@ -1224,17 +1295,20 @@ function armChevronIdle() {
   });
 }
 
-// ---- fullscreen (fixed 2026-12-02; failure UX fixed 2026-12-02) ----------
+// ---- fullscreen (fixed 2026-12-02; failure UX fixed 2026-12-02;
+// re-entry fixed by fix agent G, 2026-12-02) --------------------------
 // The whole .reader-shell (toolbar + stage) goes fullscreen, so the
 // Exit Fullscreen button stays reachable. Failures are shown as a plain
 // message instead of failing silently, and the rendition re-lays out to
 // fill the screen once the fullscreen layout settles. Escape exits
 // natively (the browser consumes it); the keydown handler below is only
 // a fallback for embedded contexts that deliver the key.
-// Failure UX: the rejection is classified (S.fullscreenFailureKind) —
-// a real permission/embed block is shown once, plainly, and never
-// retried; a transient failure is retried once in the same user
-// gesture before any message appears.
+// Re-entry: the request itself lives in reader-shared.js
+// (requestFullscreenWithRetry) — it waits out the exit-settle window,
+// retries a transient failure once after 150ms, falls back to
+// document.documentElement if the shell is refused, and reports the
+// browser's real error (name + message) instead of "tap again".
+// The Fullscreen button keeps its id/class hooks untouched.
 function refitForFullscreen() {
   if (!rendition) return;
   try { rendition.resize(); } catch (e) {}
@@ -1260,12 +1334,20 @@ function toggleFullscreen() {
   var shell = $('readerShell') || $('readerStage');
   if (!shell) return;
   if (S.isFullscreen()) { S.exitFullscreenDoc().catch(function () {}); return; }
+  if (S.requestFullscreenWithRetry) {
+    S.requestFullscreenWithRetry(shell, function (err, kind) {
+      var text = S.fullscreenFailureText(kind, err);
+      status(text.status);
+      S.toast(text.toast);
+    });
+    return;
+  }
   var tried = false;
   function attempt() {
     S.requestFullscreenEl(shell).catch(function (err) {
       var kind = S.fullscreenFailureKind(err);
       if (kind === 'transient' && !tried) { tried = true; attempt(); return; }
-      var text = S.fullscreenFailureText(kind);
+      var text = S.fullscreenFailureText(kind, err);
       status(text.status);
       S.toast(text.toast);
     });
@@ -1529,6 +1611,10 @@ document.addEventListener('DOMContentLoaded', function () {
     var touchX = null;
     flipStage.addEventListener('touchstart', function (e) { touchX = e.changedTouches[0].clientX; }, { passive: true });
     flipStage.addEventListener('touchend', function (e) {
+      // FIX AGENT G: a pinch ending here must never turn the page —
+      // the pinch flag is still set when this handler runs (the pinch
+      // touchend listener was attached after this one).
+      if (flipStage.__savvyPinching) { touchX = null; return; }
       if (touchX === null || mode !== 'flipbook') return;
       var dx = e.changedTouches[0].clientX - touchX; touchX = null;
       if (Math.abs(dx) > 40) { gestureTurnAt = Date.now(); flipStep(dx < 0 ? 1 : -1); }
@@ -1570,9 +1656,47 @@ document.addEventListener('DOMContentLoaded', function () {
       flipStage.style.transition = ''; flipStage.style.transform = '';
     });
   }
+  // ---- Pinch-to-zoom in Flipbook (fix agent G, 2026-12-02) -----------
+  // In Flipbook mode the overlay covers the rendition, so touches land
+  // here, not in the chapter documents: pinch drives the same EPUB
+  // zoom (zoomBy) as the in-chapter handler above, and double-tap in
+  // the centre toggles 100% ↔ 150%. The swipe touchend above stands
+  // down while __savvyPinching is set, and the echo click is
+  // swallowed by gestureTurnAt on pinch end.
+  if (flipStage && S.attachPinchZoom) {
+    var flipPinchBase = 100;
+    S.attachPinchZoom(flipStage, {
+      onPinchStart: function () { flipPinchBase = zoomPct(); },
+      onPinch: function (ratio) {
+        if (mode !== 'flipbook') return;
+        var target = Math.max(50, Math.min(200, Math.round(flipPinchBase * ratio / 10) * 10));
+        if (target !== zoomPct()) zoomBy(target - zoomPct());
+      },
+      onPinchEnd: function () {
+        gestureTurnAt = Date.now();
+        if (S.showZoomBadge) S.showZoomBadge(zoomPct() + '%');
+      },
+      onDoubleTap: function (x) {
+        if (mode !== 'flipbook') return;
+        var r = flipStage.getBoundingClientRect();
+        if ((x - r.left) / r.width < 0.35 || (x - r.left) / r.width > 0.65) return;
+        zoomBy(zoomPct() < 125 ? 150 - zoomPct() : 100 - zoomPct());
+        if (S.showZoomBadge) S.showZoomBadge(zoomPct() + '%');
+      }
+    });
+  }
+  // Ctrl+wheel (trackpad pinch) over the reading stage: reader zoom.
+  if (S.attachWheelZoom) S.attachWheelZoom($('readerStage'), function (dir) { zoomBy(dir > 0 ? 10 : -10); });
   document.addEventListener('keydown', function (e) {
     if (!rendition) return;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+    // FIX AGENT G: Ctrl/Cmd + +/−/0 is READER zoom, not browser zoom.
+    if ((e.ctrlKey || e.metaKey) && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0')) {
+      e.preventDefault();
+      if (e.key === '0') zoomBy(100 - zoomPct());
+      else zoomBy(e.key === '-' ? -10 : 10);
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 's' || e.key === 'c')) { e.preventDefault(); return; }
     if (e.key === 'ArrowRight') { e.preventDefault(); turnPage(1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); turnPage(-1); }
