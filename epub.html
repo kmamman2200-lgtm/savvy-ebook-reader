@@ -23,6 +23,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@400;600;700;800&display=swap" rel="stylesheet">
 <title>EPUB — SAVVY Publications</title>
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="amazing.css"><!-- AMAZING FEATURES (2026-12-02): finish celebration, focus mode, goal ring, quote card, streak lights, offline badge -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
 </head>
@@ -177,15 +178,40 @@
       </div>
       <p class="muted" style="text-align:center">Flipbook mode: tap a page edge, swipe, or use ← → keys. Press F to switch back.</p>
     </div>
+    <!-- PREMIUM PAGE MOVEMENT — EPUB (2026-12-02): floating one-tap page
+         controls, mirroring the PDF reader. Transparent edge chevrons
+         (‹ ›) hug the page edges — translucent, floating up on hover /
+         touch, fading to near-invisible when idle, and turning the page
+         on tap in every mode. The bottom bar holds Prev/Next, the
+         position pill, the scrubber (drag to a chapter/location) and the
+         mode words. Hidden until a book opens (.no-book, see
+         styles.css). The Fullscreen button and its hooks are untouched. -->
+    <button class="float-chevron float-chevron-left" id="epubFloatPrev" type="button" aria-label="Previous page">‹</button>
+    <button class="float-chevron float-chevron-right" id="epubFloatNext" type="button" aria-label="Next page">›</button>
+    <div class="float-nav" id="epubFloatNav" role="group" aria-label="Page navigation">
+      <button class="float-nav-btn" id="epubFloatPrevBtn" type="button" aria-label="Previous page">‹ Prev</button>
+      <span class="float-pill" id="epubFloatPill" aria-live="polite">—</span>
+      <span class="float-scrub-wrap">
+        <span class="float-bubble" id="epubScrubBubble" hidden>0%</span>
+        <input type="range" id="epubScrub" min="0" max="100" step="1" value="0" aria-label="Scrub to a position in the book">
+      </span>
+      <button class="float-nav-btn" id="epubFloatNextBtn" type="button" aria-label="Next page">Next ›</button>
+      <label class="float-goto">Chapter <select id="epubGoChapter" aria-label="Go to chapter"><option value="">—</option></select></label>
+      <span class="float-mode" role="group" aria-label="Reading mode">
+        <button type="button" class="float-nav-btn" data-mode-btn="smart" aria-pressed="true">Smart</button>
+        <button type="button" class="float-nav-btn" data-mode-btn="original" aria-pressed="false">Original</button>
+        <button type="button" class="float-nav-btn" data-mode-btn="flipbook" aria-pressed="false">Flipbook</button>
+      </span>
+    </div>
   </div>
   </div><!-- /reader-shell -->
-  <p class="muted reader-help" style="text-align:center">Smart Reading reflows the EPUB text (Bangla stays as real text). Original Page keeps the EPUB's own layout. Flipbook turns pages like a real book. Shortcuts: ← → turn pages • F flipbook • B bookmark • Esc close panels</p>
+  <p class="muted reader-help" style="text-align:center">Smart Reading reflows the EPUB text (Bangla stays as real text). Original Page keeps the EPUB's own layout. Flipbook turns pages like a real book. Shortcuts: ← → turn pages • F flipbook • B bookmark • Esc close panels • tap a page edge or swipe to turn • drag the bottom slider to scrub</p>
   <details class="reader-info">
     <summary>About this reader — privacy &amp; screenshot protection</summary>
     <p>Your EPUB is read in this browser only. The file is read locally and saved in this browser's IndexedDB — it is <strong>not sent to any server</strong>. There is no download button and no file link. <strong>Honest note:</strong> no website can fully stop a phone or computer screenshot taken by the operating system — the small footer mark and focus-loss blanking deter casual screenshots and make a leaked screenshot traceable. True blocking needs a native app. Right-click / text-selection blocking is UI friction only, not security.</p>
   </details>
 </main>
-<div id="screenshotGuard" aria-hidden="true"><div class="guard-box"><div class="guard-title">Screenshot blocked</div><p>Screenshot protection is on in this reader. The page is hidden while this warning is shown.</p><p class="guard-small">A small footer mark shows the name you entered, so a shared screenshot can be traced.</p></div></div>
+<div id="screenshotGuard" aria-hidden="true"><div class="guard-box"><div class="guard-title">Screenshot blocked</div><p>Screenshot protection is on in this reader. The page is hidden while this warning is shown.</p><p class="guard-small">A small footer mark shows the name you entered, so a shared screenshot can be traced.</p><p><button type="button" class="guard-dismiss" id="guardDismiss">Dismiss — Esc</button></p><p class="guard-small">Tap anywhere or press Esc to dismiss.</p></div></div>
 <!-- 3D book-open moment (2026-12-02): a brief cover-opens animation
      when a book starts loading. Pointer-transparent, aria-hidden,
      removed by library-3d.js after ~1.3s; never shown under
@@ -205,6 +231,7 @@
 <script src="library-3d.js"></script>
 <script src="epub.js"></script>
 <script src="share.js"></script>
+<script src="amazing.js"></script><!-- AMAZING FEATURES (2026-12-02) — additive only; see amazing.js -->
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
 <nav class="mobile-nav" aria-label="Quick navigation">
   <a href="index.html"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5 10.5V20h14v-9.5"/></svg><span>Home</span></a>
