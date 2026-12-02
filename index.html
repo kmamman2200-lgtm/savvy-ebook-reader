@@ -150,6 +150,47 @@
     </div>
   </section>
 
+  <!-- The library shelf (3D, 2026-12-02): the two real sample books
+       standing in 3D on a wooden shelf — hover or keyboard-focus pulls
+       a book out toward you. The third slot is honestly empty: a space
+       for a book you upload yourself, never a fake book. The buttons
+       use the same data-sample flow as the cards below. -->
+  <section class="library-wall" aria-labelledby="shelf-title">
+    <h2 id="shelf-title">Step into the library</h2>
+    <p class="muted">Two real sample books on the shelf — pull one out and open it. Your own uploaded books join them on the shelf below.</p>
+    <div class="shelf-scene">
+      <div class="shelf-row">
+        <article class="shelf-book">
+          <div class="shelf-book-face shelf-book-back" aria-hidden="true"></div>
+          <div class="shelf-book-face shelf-book-spine" aria-hidden="true"></div>
+          <div class="shelf-book-face shelf-book-pages" aria-hidden="true"></div>
+          <div class="shelf-book-face shelf-book-cover">
+            <h3 class="shelf-book-title">Sample book — PDF</h3>
+            <p class="shelf-book-meta">3 pages • Free to read</p>
+            <button class="btn btn-secondary btn-sm" type="button" data-sample="pdf">Open this book →</button>
+          </div>
+        </article>
+        <article class="shelf-book">
+          <div class="shelf-book-face shelf-book-back" aria-hidden="true"></div>
+          <div class="shelf-book-face shelf-book-spine" aria-hidden="true"></div>
+          <div class="shelf-book-face shelf-book-pages" aria-hidden="true"></div>
+          <div class="shelf-book-face shelf-book-cover epub-cover">
+            <h3 class="shelf-book-title">Sample book — EPUB</h3>
+            <p class="shelf-book-meta">2 chapters • Free to read</p>
+            <button class="btn btn-secondary btn-sm" type="button" data-sample="epub">Open this book →</button>
+          </div>
+        </article>
+        <div class="shelf-book shelf-book-empty">
+          <strong>Your book goes here</strong>
+          <p>Upload a PDF or EPUB and it takes its place on this shelf.</p>
+          <a class="btn btn-secondary btn-sm" href="#upload">Upload a book ↑</a>
+        </div>
+      </div>
+      <div class="shelf-plank" aria-hidden="true"></div>
+      <div class="shelf-shadow" aria-hidden="true"></div>
+    </div>
+  </section>
+
   <section id="library" aria-labelledby="featured-title">
     <h2 id="featured-title">Try the reader — real sample books</h2>
     <p class="muted">Two real sample files to try the reader with — no account, no upload, saved in this browser only. Tap “Try this sample” and the file is saved in your browser, then the reader opens. Real SAVVY books will take their place when the publisher adds them.</p>
@@ -160,7 +201,7 @@
       <button class="cat-chip" data-cat="free" type="button">Free to read</button>
     </div>
     <p class="muted" id="catNote">Showing all books.</p>
-    <div class="grid featured-grid">
+    <div class="grid featured-grid shelf-3d">
       <article class="book featured" data-format="pdf" data-price="free">
         <div class="book-cover">Sample book — PDF</div>
         <div class="book-body">
@@ -330,6 +371,7 @@
 </footer>
 <script src="anti-screenshot.js"></script>
 <script src="reader-shared.js"></script>
+<script src="library-3d.js"></script>
 <script src="reader-shared.js"></script>
 <script src="app.js"></script>
 <script src="share.js"></script>
