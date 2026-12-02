@@ -143,9 +143,26 @@
   </section>
 
   <p id="epubStatus" class="muted" style="text-align:center">Choose an EPUB to start reading. Your last place is saved automatically and you will resume there next time.</p>
-  <p><input type="file" id="epubFile2" accept=".epub,application/epub+zip"></p>
 
   <div class="reader-stage" id="readerStage" data-theme="light">
+    <!-- Designed empty state (no EPUB loaded yet): the reading frame is
+         a real invitation, not a bare file picker. Hidden by JS
+         (has-book on .reader-stage) as soon as a book opens. -->
+    <div class="epub-empty" id="epubEmpty">
+      <div class="epub-empty-art" aria-hidden="true">
+        <span class="epub-empty-art-title">SAVVY Publications</span>
+        <span class="epub-empty-art-sub">EPUB Reader</span>
+      </div>
+      <p class="epub-empty-ornament" aria-hidden="true">❦</p>
+      <h3>No EPUB loaded yet</h3>
+      <p>Open the free sample to see the reader in action, or choose an EPUB from your device. The file is read in this browser only — it is never sent to a server.</p>
+      <p class="btn-row epub-empty-actions">
+        <button class="btn btn-primary" id="emptySampleBtn" type="button">Read the free EPUB sample — 2 chapters</button>
+        <button class="btn btn-secondary" id="emptyChooseBtn" type="button">Choose an EPUB file</button>
+      </p>
+      <input type="file" id="epubFile2" class="sr-only" tabindex="-1" accept=".epub,application/epub+zip">
+      <p class="muted">Your place is saved automatically, so you can pick up where you left off — even offline.</p>
+    </div>
     <div id="epubViewerWrap" class="epub-viewer-wrap">
       <div id="epubViewer" class="epub-viewer" lang="bn" aria-label="EPUB reading area"></div>
       <p class="page-mark" aria-hidden="true"><span id="epubWatermark">SAVVY Publications</span></p>
