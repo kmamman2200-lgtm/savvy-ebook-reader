@@ -17,6 +17,17 @@ var mode = prefs.mode || 'smart';
 var tocItems = [];
 var tocFlat = []; // every TOC entry, nested sub-chapters included, in reading order
 var flipBusy = false;
+// FIX AGENT H (2026-12-02): same mid-turn swallow as the PDF reader —
+// an ArrowLeft pressed while a turn was animating (up to ~2.5s here:
+// CFI wait + leaf animation) was dropped by the flipBusy guard, so
+// one ArrowLeft after ArrowRight stayed on the same spread. Queue the
+// latest direction; it runs when the turn finishes.
+var pendingFlipDir = 0;
+function runPendingFlip() {
+  if (!pendingFlipDir) return;
+  var d = pendingFlipDir; pendingFlipDir = 0;
+  flipStep(d);
+}
 var scrubbing = false; // page scrubber is being dragged — updateProgressUI must not fight it
 var gestureTurnAt = 0; // echo guard: the click after a gesture turn is ignored
 
@@ -788,7 +799,8 @@ function waitForCfiChange(beforeCfi, timeoutMs) {
 }
 
 function flipStep(dir) {
-  if (flipBusy || !rendition) return;
+  if (!rendition) return;
+  if (flipBusy) { pendingFlipDir = dir; return; } // FIX AGENT H: queue, never drop (see pendingFlipDir above)
   var go = function () { if (dir > 0) rendition.next(); else rendition.prev(); if (prefs.sound) S.playTurnSound(); };
   if (S.reducedMotion() || mode !== 'flipbook') { go(); return; }
   // Boundary: never animate (or navigate) past the ends of the book.
@@ -810,7 +822,7 @@ function flipStep(dir) {
       // The back gets the same snapshot as a placeholder until the
       // arriving page is captured — the leaf is never blank.
       var before = await snapshotSpread();
-      if (!before || !before.pages.length) { flipBusy = false; go(); return; }
+      if (!before || !before.pages.length) { flipBusy = false; go(); runPendingFlip(); return; }
       if (before.combined) {
         stage.style.backgroundImage = 'url(' + before.combined.toDataURL('image/png') + ')';
         stage.style.backgroundSize = 'contain';
@@ -835,6 +847,7 @@ function flipStep(dir) {
         if (back) back.innerHTML = '';
         flipBusy = false;
         status(dir > 0 ? 'You are at the end of the book.' : 'You are at the beginning of the book.');
+        runPendingFlip();
         return;
       }
       var after = await snapshotSpread();
@@ -859,6 +872,7 @@ function flipStep(dir) {
         leaf.classList.remove('anim-forward', 'anim-back', 'is-turning');
         clearCover();
         flipBusy = false;
+        runPendingFlip();
       };
       leaf.addEventListener('animationend', function handler() {
         leaf.removeEventListener('animationend', handler);
@@ -871,6 +885,7 @@ function flipStep(dir) {
       try { leaf.classList.remove('is-turning', 'anim-forward', 'anim-back'); } catch (e3) {}
       flipBusy = false;
       go();
+      runPendingFlip();
     }
   })();
 }
