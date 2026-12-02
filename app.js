@@ -31,9 +31,11 @@ function esc(s){ return escapeHtml(s); }
 // The most recently read in-progress book: latest progress `at` wins
 // (bookProgress: page/total from this browser's own storage).
 // A book never opened has no progress and is never shown here; with no
-// in-progress book the honest empty state invites the first read.
+// in-progress book the whole section stays hidden — no empty
+// scaffolding on first visit.
 async function renderContinue(){
   const el=document.getElementById('continueReading'); if(!el) return;
+  const section=document.getElementById('continueSection');
   try{
     const books=await listBooks();
     var best=null, bestAt=-1, bestText='';
@@ -42,15 +44,11 @@ async function renderContinue(){
       if(!p.started) return;
       if(p.at>=bestAt){ bestAt=p.at; best=b; bestText=p.text; }
     });
-    if(!best){
-      el.innerHTML = books.length
-        ? '<p class="muted">No book in progress yet — you have saved books below, but none opened so far. Open one and read a page; this spot will remember it next time.</p><p><a class="btn btn-secondary" href="#library">See my saved books</a></p>'
-        : '<p class="muted">Nothing to continue yet. Upload a PDF or EPUB below — or try a free sample — and the book you were reading will wait for you here next time.</p><p><a class="btn btn-secondary" href="#upload">Upload a book to read</a></p>';
-      return;
-    }
+    if(!best){ if(section) section.hidden=true; return; }
+    if(section) section.hidden=false;
     var b=best;
     el.innerHTML='<div class="continue-book"><div><strong>'+escapeHtml(b.name)+'</strong><br><span class="muted">'+formatBadge(b)+' • '+escapeHtml(bestText)+'</span></div><a class="btn btn-primary" href="'+readerLink(b)+'">Continue reading</a></div>';
-  }catch(e){ el.innerHTML='<p class="muted">Browser storage is not available here, so reading progress cannot be shown on this device.</p>'; }
+  }catch(e){ if(section) section.hidden=true; }
 }
 // ---- Engagement loop: reading streak (real reading days only) ----
 // A day counts only when a page was actually read (recorded on a real
@@ -126,6 +124,13 @@ async function renderList(){
   var el = document.getElementById('savedList'); if (!el) return;
   try {
     var books = await listBooks();
+    // Empty scaffolding stays hidden: the saved-books library and the
+    // collections section only appear once a book is saved in this
+    // browser. (On a storage error below, leave them as they are.)
+    var savedSection = document.getElementById('saved-library');
+    var colSection = document.getElementById('collectionsSection');
+    if (savedSection) savedSection.hidden = books.length === 0;
+    if (colSection) colSection.hidden = books.length === 0;
     if (!books.length) {
       el.innerHTML = '<p class="muted">No books saved in this browser yet.</p>'
         + '<p class="btn-row"><a class="btn btn-secondary" href="#library">Try a sample book ↑</a>'
@@ -173,33 +178,16 @@ async function renderList(){
   }
 }
 document.addEventListener('DOMContentLoaded',()=>{
-  // ---- First-visit onboarding (2026-12-02): dismissible welcome ----
-  // In-flow banner only — never a modal/overlay, never blocks the page.
-  // Dismissal is remembered in localStorage; "Show the welcome message
-  // again" (in the free-sample section) clears it.
-  var banner=document.getElementById('welcomeBanner');
-  try{ if(banner && localStorage.getItem('savvyReaderWelcomeDismissed')) banner.hidden=true; }catch(e){}
-  var dismissBtn=document.getElementById('welcomeDismissBtn');
-  if(dismissBtn) dismissBtn.addEventListener('click',function(){
-    try{ localStorage.setItem('savvyReaderWelcomeDismissed','1'); }catch(e){}
-    if(banner) banner.hidden=true;
-  });
-  var againBtn=document.getElementById('welcomeAgainBtn');
-  if(againBtn) againBtn.addEventListener('click',function(){
-    try{ localStorage.removeItem('savvyReaderWelcomeDismissed'); }catch(e){}
-    if(banner){ banner.hidden=false; banner.scrollIntoView({behavior:'smooth',block:'start'}); }
-  });
   // ---- Free sample, zero friction ----
   // Fetches one of the reader's own sample files already on this site
   // (test-books/), saves it in this browser only through the same
   // saveBook() path an upload uses, then opens it in the reader.
   // No invented book, no account, no sign-up, nothing sent to a server.
-  // statusEl/btn are optional: the featured sample cards pass their own
-  // per-card status line and button; the welcome/sample buttons use the
-  // shared #sampleStatus line and disable all three sample buttons.
+  // statusEl/btn are passed by the caller: the featured sample cards
+  // pass their own per-card status line and button.
   async function loadSample(url,name,type,statusEl,btn){
-    var st=statusEl || document.getElementById('sampleStatus');
-    var btns=btn ? [btn] : [document.getElementById('samplePdfBtn'),document.getElementById('sampleEpubBtn'),document.getElementById('welcomeSampleBtn')];
+    var st=statusEl || null;
+    var btns=btn ? [btn] : [];
     btns.forEach(function(b){ if(b) b.disabled=true; });
     try{
       if(st) st.textContent='Loading the free sample…';
@@ -229,12 +217,6 @@ document.addEventListener('DOMContentLoaded',()=>{
       t
     );
   });
-  var pdfBtn=document.getElementById('samplePdfBtn');
-  if(pdfBtn) pdfBtn.addEventListener('click',function(){ loadSample('test-books/sample-test-3page.pdf','sample-test-3page.pdf','application/pdf'); });
-  var epubBtn=document.getElementById('sampleEpubBtn');
-  if(epubBtn) epubBtn.addEventListener('click',function(){ loadSample('test-books/sample-test-2chapter.epub','sample-test-2chapter.epub','application/epub+zip'); });
-  var welcomeBtn=document.getElementById('welcomeSampleBtn');
-  if(welcomeBtn) welcomeBtn.addEventListener('click',function(){ loadSample('test-books/sample-test-3page.pdf','sample-test-3page.pdf','application/pdf'); });
   const nameEl=document.getElementById('readerName'), emailEl=document.getElementById('readerEmail');
   nameEl.value=localStorage.getItem('savvyReaderName')||''; emailEl.value=localStorage.getItem('savvyReaderEmail')||'';
   renderList();
