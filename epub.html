@@ -55,6 +55,12 @@
       <button class="btn btn-secondary btn-sm" id="fullscreenBtn" type="button">Fullscreen</button>
     </div>
     <div class="toolbar-row toolbar settings-row">
+      <span class="preset-row" role="group" aria-label="Reading comfort preset">
+        <span style="font-size:14px;font-weight:600">Comfort</span>
+        <button class="btn btn-secondary btn-sm" type="button" data-preset="comfortable">Comfortable</button>
+        <button class="btn btn-secondary btn-sm" type="button" data-preset="compact">Compact</button>
+        <button class="btn btn-secondary btn-sm" type="button" data-preset="relaxed">Relaxed</button>
+      </span>
       <label>Font <button class="btn btn-secondary btn-icon" id="fontMinus" type="button" aria-label="Smaller font">A−</button> <span id="fontSizeVal">18px</span> <button class="btn btn-secondary btn-icon" id="fontPlus" type="button" aria-label="Larger font">A+</button></label>
       <label>Theme <select id="themeSelect" aria-label="Reading theme"><option value="light">Light</option><option value="paper">Paper</option><option value="sepia">Sepia</option><option value="dark">Night</option></select></label>
       <label>Line <input type="range" id="lineHeightRange" min="1.3" max="2.2" step="0.1" value="1.7" aria-label="Line height"> <span id="lineHeightVal">1.7</span></label>
@@ -65,6 +71,7 @@
     </div>
     <div class="progress-wrap" id="progressWrap" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress-bar" id="progressBar"></div></div>
     <p class="progress-label muted" id="progressLabel">—</p>
+    <p class="session-label muted" id="sessionLabel" aria-live="off"></p>
   </div>
 
   <section class="reader-panel card" id="tocPanel" hidden aria-label="Table of contents">
@@ -115,5 +122,10 @@
 <script src="reader-shared.js"></script>
 <script src="epub.js"></script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
+<nav class="mobile-nav" aria-label="Quick navigation">
+  <a href="index.html"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5 10.5V20h14v-9.5"/></svg><span>Home</span></a>
+  <a href="reader.html"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h6v16H5zM13 4h6v16h-6z"/></svg><span>Reader</span></a>
+  <a href="epub.html" aria-current="page"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h6M9 16h6"/></svg><span>EPUB</span></a>
+</nav>
 </body>
 </html>
