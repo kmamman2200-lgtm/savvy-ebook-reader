@@ -153,20 +153,16 @@
          (has-book on .reader-stage) as soon as a book opens. No toolbar
          shows until a book opens (CSS: .reader-page.no-book). -->
     <div class="epub-empty" id="epubEmpty">
-      <div class="epub-empty-art" aria-hidden="true">
-        <span class="epub-empty-art-title">Vocab Savvy</span>
-        <span class="epub-empty-art-sub">SAVVY Publications &middot; Sample excerpt</span>
+      <div class="empty-cover" role="img" aria-label="Cover of the Vocab Savvy sample excerpt">
+        <span class="empty-cover-title">Vocab Savvy</span>
+        <span class="empty-cover-sub">SAVVY Publications &middot; Sample excerpt</span>
       </div>
-      <p class="epub-empty-ornament" aria-hidden="true">❦</p>
-      <h3>No book open yet</h3>
+      <h2>No book open yet</h2>
       <p>A short excerpt is waiting for you &mdash; a quiet morning, in English and Bangla. Open it and start reading.</p>
-      <p class="btn-row epub-empty-actions">
-        <button class="btn btn-primary" id="emptySampleBtn" type="button">Open the free sample</button>
-      </p>
+      <p><button class="btn btn-primary" id="emptySampleBtn" type="button">Open the free sample</button></p>
       <p><button class="empty-drop" id="emptyChooseBtn" type="button">or drop your own PDF / EPUB here</button></p>
       <p class="muted empty-status" id="emptyStatus" aria-live="polite"></p>
-      <input type="file" id="epubFile2" class="sr-only" tabindex="-1" accept=".epub,application/epub+zip">
-      <p class="muted">Your place is saved automatically, so you can pick up where you left off — even offline.</p>
+      <input type="file" id="epubFile2" class="sr-only" tabindex="-1" accept=".epub,application/epub+zip,.pdf,application/pdf">
     </div>
     <div id="epubViewerWrap" class="epub-viewer-wrap">
       <div id="epubViewer" class="epub-viewer" lang="bn" aria-label="EPUB reading area"></div>
@@ -183,7 +179,7 @@
     </div>
   </div>
   </div><!-- /reader-shell -->
-  <p class="muted" style="text-align:center">Smart Reading reflows the EPUB text (Bangla stays as real text). Original Page keeps the EPUB's own layout. Flipbook turns pages like a real book. Shortcuts: ← → turn pages • F flipbook • B bookmark • Esc close panels</p>
+  <p class="muted reader-help" style="text-align:center">Smart Reading reflows the EPUB text (Bangla stays as real text). Original Page keeps the EPUB's own layout. Flipbook turns pages like a real book. Shortcuts: ← → turn pages • F flipbook • B bookmark • Esc close panels</p>
   <details class="reader-info">
     <summary>About this reader — privacy &amp; screenshot protection</summary>
     <p>Your EPUB is read in this browser only. The file is read locally and saved in this browser's IndexedDB — it is <strong>not sent to any server</strong>. There is no download button and no file link. <strong>Honest note:</strong> no website can fully stop a phone or computer screenshot taken by the operating system — the small footer mark and focus-loss blanking deter casual screenshots and make a leaked screenshot traceable. True blocking needs a native app. Right-click / text-selection blocking is UI friction only, not security.</p>
