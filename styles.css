@@ -138,6 +138,25 @@ body.dark .cat-chip.active{background:#3E7A5E;border-color:#3E7A5E}
 body.dark .format-badge.small{background:#22382E;color:#EDEBE2;border-color:#2E4036}
 body.dark .format-badge.small.free{background:#1D3325;border-color:#276B3F;color:#6FCF97}
 body.dark a{color:#7FB89B}
+/* Phase 12 — reader chrome follows dark mode too (the toolbar, mode
+   switch, settings inputs, progress track, thumbnails and flipbook
+   frame used to stay light while the reading area went dark). */
+body.dark .reader-toolbar{background:#1B2A23;color:#EDEBE2;border-color:#2E4036}
+body.dark .reader-title{color:#EDEBE2}
+body.dark .mode-switch{border-color:#3D5245}
+body.dark .mode-switch button{background:#1B2A23;color:#EDEBE2}
+body.dark .mode-switch button+button{border-color:#3D5245}
+body.dark .mode-switch button.active{background:#3E7A5E;color:#fff}
+body.dark .settings-row select,body.dark .settings-row input[type=number]{background:#1E2F27;color:#EDEBE2;border-color:#3D5245}
+body.dark .progress-wrap{background:#2E4036}
+body.dark .progress-bar{background:#3E7A5E}
+body.dark .thumb{background:#1B2A23;border-color:#2E4036}
+body.dark .thumb.current{border-color:#3E7A5E}
+body.dark .flip-stage{background:#1B2A23;border-color:#2E4036}
+body.dark .epub-viewer-wrap{background:#1B2A23;border-color:#2E4036}
+body.dark .reader-panel{background:#1B2A23;color:#EDEBE2;border-color:#2E4036}
+body.dark .reader-panel h3{color:#EDEBE2}
+body.dark .result-list li{border-color:#2E4036}
 
 /* ---------- Motion ---------- */
 @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
