@@ -1,8 +1,8 @@
 // SAVVY Publications — home / upload. Local-browser only: IndexedDB, no server.
 // Part 2: upload accepts BOTH .pdf and .epub — format is auto-detected from
 // the file name / type and stored with the book. PDF opens in reader.html,
-// EPUB opens in epub.html (real EPUB reading arrives in Part 6; until then
-// epub.html honestly says "coming soon" and does not fake it).
+// EPUB opens in epub.html (real EPUB reading, Phase 06: Smart / Original /
+// Flipbook modes via ePub.js).
 const DB='savvy-reader', STORE='books';
 function detectFormat(file){
   const name=(file.name||'').toLowerCase();
@@ -27,7 +27,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       if(!f){detectedEl.textContent='';return;}
       const fmt=detectFormat(f);
       detectedEl.textContent = fmt==='pdf' ? 'Detected format: 📄 PDF — will open in the PDF reader.'
-        : fmt==='epub' ? 'Detected format: 📖 EPUB — will open in the EPUB reader (real EPUB reading arrives in Part 6; until then the EPUB page honestly says “coming soon”).'
+        : fmt==='epub' ? 'Detected format: 📖 EPUB — will open in the EPUB reader.'
         : 'This file is not a PDF or EPUB. Please choose a .pdf or .epub file.';
     });
   }
